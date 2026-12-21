@@ -1,0 +1,9 @@
+flameshot
+fonts-noto-color-emoji
+kitty
+libreoffice
+libreoffice-help-es
+libreoffice-l10n-es
+suckless-tools
+xclip
+xterm

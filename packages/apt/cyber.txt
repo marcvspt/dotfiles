@@ -1,0 +1,10 @@
+gnupg
+iptables
+openssl
+openvpn
+python2
+rlwrap
+shellcheck
+tcpdump
+tor
+ufw

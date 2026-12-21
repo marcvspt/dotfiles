@@ -5,7 +5,7 @@ inventory() {
         .config/kitty/color.ini .config/kitty/kitty.conf
         opt/dotfiles/init.sh opt/dotfiles/aliases.sh opt/dotfiles/functions.sh
         opt/dotfiles/prompt.sh opt/dotfiles/profile.bash opt/dotfiles/profile.zsh
-        opt/bin/sys-update.sh opt/dotfiles/current .config/nvim
+        opt/bin/sys-update.sh opt/bin/fnm opt/dotfiles/current .config/nvim
         .local/share/fonts/DotfilesFiraCode Library/Fonts/DotfilesFiraCode
         .config/dotfiles/init.sh .config/dotfiles/aliases.sh
         .config/dotfiles/functions.sh .config/dotfiles/prompt.sh
@@ -15,6 +15,7 @@ inventory() {
 selected() {
     case $1 in
         opt/dotfiles/current) (( extras )) ;;
+        opt/bin/fnm) (( fnm_only )) ;;
         .config/nvim) [[ $extras == 1 && " $groups " == *' developer '* ]] ;;
         .local/share/fonts/DotfilesFiraCode) [[ $extras == 1 && $distro != darwin && " $groups " == *' desktop '* ]] ;;
         Library/Fonts/DotfilesFiraCode) [[ $extras == 1 && $distro == darwin && " $groups " == *' desktop '* ]] ;;
@@ -99,6 +100,7 @@ manage_files() {
     inventory
     check_parent "$state/selection"
     selection="$profile:$components:$shells:$mode:$prompt"
+    if [[ $family == apt ]]; then selection+=":$force_wsl"; fi
     if [[ $action == restore ]]; then
         if [[ -z $snapshot ]]; then
             if [[ -f $state/latest ]]; then read -r snapshot < "$state/latest"; fi
@@ -113,8 +115,8 @@ manage_files() {
     if [[ $action == doctor ]]; then
         message info "Entorno: $virtualization | Shell de inicio: ${SHELL:-desconocida}"
         if [[ $virtualization == oracle ]]; then message info 'VirtualBox: consulta Errores.md para Guest Additions'; fi
-        for tool in bash zsh starship fzf fnm nvim bat lsd "$manager" dircolors nmcli; do
-            if [[ -x $opt_dir/current/bin/$tool ]] || command -v "$tool" >/dev/null; then
+        for tool in bash zsh starship fzf fnm node npm pnpm nvim bat lsd "$manager" dircolors nmcli; do
+            if [[ -x $opt_dir/current/bin/$tool || -x $opt_dir/bin/$tool ]] || command -v "$tool" >/dev/null; then
                 message ok "$tool"
             elif [[ $tool == bat ]] && command -v batcat >/dev/null; then
                 message ok batcat
@@ -133,6 +135,7 @@ manage_files() {
         if [[ $family == apt ]] && command -v dpkg-query >/dev/null; then
             for tool in "${packages[@]}"; do
                 if [[ $(dpkg-query -W -f='${db:Status-Status}' "$tool" 2>/dev/null || true) != installed ]]; then
+                    if [[ $tool == dnsutils && $(dpkg-query -W -f='${db:Status-Status}' bind9-dnsutils 2>/dev/null || true) == installed ]]; then continue; fi
                     message warn "Paquete del perfil ausente en dpkg: $tool"
                 fi
             done
@@ -167,6 +170,9 @@ manage_files() {
         else
             selected "$rel" || continue
             case $rel in
+                opt/bin/fnm)
+                    kind=change
+                    if [[ -x $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
                 opt/dotfiles/current|.config/nvim|*/DotfilesFiraCode)
                     kind=change
                     if [[ -d $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
@@ -204,6 +210,13 @@ manage_files() {
         exec 2> >(tee -a "$state/errors.log" >&2)
     fi
     if (( packages_requested )); then install_packages; fi
+    if [[ $fnm_only == 1 && ( $action == install || $action == update ) ]]; then
+        message step 'Descargar fnm sin activar los demás extras'
+        if (( apply )); then
+            release=$(python3 -I -B "$repo/scripts/extras.py" "$opt_dir/releases" 0 0 0 0 1)
+            [[ $release == "$opt_dir/releases/"* && -x $release/bin/fnm ]] || die 'Falta el binario de fnm'
+        fi
+    fi
     if [[ $extras == 1 && ( $action == install || $action == update ) ]]; then
         message step "Últimas versiones: fzf, Starship | Powerlevel10k y plugins=$z | fnm y NvChad=$developer | FiraCode=$desktop | pip2=$legacy"
         if (( apply )); then
@@ -215,6 +228,10 @@ manage_files() {
             release=$(python3 -I -B "$repo/scripts/extras.py" "$opt_dir/releases" "$z" "$desktop" "$developer" "$legacy")
             [[ $release == "$opt_dir/releases/"* && -f $release/versions.json ]] || die 'Versión incompleta'
         fi
+    fi
+    if [[ $family == apt && ( $action == install || $action == update ) && ( $fnm_only == 1 || $extras == 1 ) ]]; then
+        message step 'fnm → Node.js LTS con npm → pnpm global para esa versión'
+        if (( apply )); then install_node_tools "$release/bin/fnm"; fi
     fi
     if [[ ${#changes[@]} == 0 && $action != backup && $action != uninstall && $action != restore && -f $state/selection && $(<"$state/selection") == "$selection" ]]; then
         message ok 'Sin cambios'
@@ -249,6 +266,7 @@ manage_files() {
         else
             if ! recorded "$state/base/$rel"; then record "$state/base/$rel" "$dest"; fi
             case $rel in
+                opt/bin/fnm) replace_file "$dest" "$release/bin/fnm" link ;;
                 opt/dotfiles/current) replace_file "$dest" "$release" link ;;
                 .config/nvim) replace_file "$dest" "$release/nvim" link ;;
                 */DotfilesFiraCode) replace_file "$dest" "$release/fonts" link ;;

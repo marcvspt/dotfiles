@@ -1,22 +1,33 @@
-# Los perfiles se combinan sin repetir paquetes.
+# Los catálogos APT son capas. La misma selección controla archivos y extras.
+apt_profile() {
+    case $profile in
+        standard|server|cyber) ;;
+        *) die 'Perfiles APT disponibles: standard, server y cyber' ;;
+    esac
+    groups='server developer'
+    if [[ $profile != server && $wsl == 0 ]]; then groups+=' desktop'; fi
+}
+
 select_packages() {
     local group pkg list
-    local -a catalogs=(minimal)
+    local -a catalogs=()
     choose_manager
     packages=()
-    for group in $groups; do
-        if [[ $group != minimal ]]; then catalogs+=("$group"); fi
-    done
-    if [[ $shells != bash ]]; then catalogs+=(zsh); fi
     if [[ $family == apt ]]; then
-        if [[ $distro == kali && " $groups " == *' cybersecurity '* ]]; then
-            catalogs+=(kali)
-            if [[ " $groups " == *' desktop '* ]]; then catalogs+=(kali-desktop); fi
+        apt_profile
+        catalogs=(server)
+        if [[ " $groups " == *' desktop '* ]]; then catalogs+=(standard); fi
+        if [[ $profile == cyber ]]; then
+            catalogs+=(cyber)
+            if (( !wsl )); then catalogs+=(ui); fi
         fi
-        if [[ ${wsl:-0} == 1 && ${profile:-} == full ]]; then catalogs+=(wsl); fi
-        if [[ ${wsl:-0} == 0 && " $groups " == *' developer '* ]]; then catalogs+=(containers); fi
-        if [[ ${virtualization:-} == vmware && ${profile:-} == full ]]; then catalogs+=(vmware); fi
+    else
+        catalogs=(minimal)
+        for group in $groups; do
+            if [[ $group != minimal ]]; then catalogs+=("$group"); fi
+        done
     fi
+    if [[ $shells != bash ]]; then catalogs+=(zsh); fi
     for group in "${catalogs[@]}"; do
         list=$repo/packages/$family/$group.txt
         if [[ ! -f $list ]]; then
@@ -39,6 +50,14 @@ available_apt_packages() {
     for pkg in "${packages[@]}"; do
         policy=$(LC_ALL=C apt-cache policy "$pkg") || die "Error consultando $pkg"
         candidate=$(awk '$1 == "Candidate:" {print $2; exit}' <<< "$policy")
+        if [[ $pkg == dnsutils && ( -z $candidate || $candidate == '(none)' ) ]]; then
+            policy=$(LC_ALL=C apt-cache policy bind9-dnsutils) || die 'Error consultando bind9-dnsutils'
+            candidate=$(awk '$1 == "Candidate:" {print $2; exit}' <<< "$policy")
+            if [[ -n $candidate && $candidate != '(none)' ]]; then
+                pkg=bind9-dnsutils
+                message info 'Se usará bind9-dnsutils como proveedor de dnsutils'
+            fi
+        fi
         if [[ -n $candidate && $candidate != '(none)' ]]; then
             available+=("$pkg")
         else
@@ -53,14 +72,19 @@ available_apt_packages() {
 }
 
 install_packages() {
+    local -a flags=()
     [[ $manager != unknown ]] || die 'Distribución sin catálogo de paquetes'
+    if [[ $family == apt && ( $profile == server || $wsl == 1 ) ]]; then
+        flags+=(--no-install-recommends)
+        message info 'APT sin escritorio: --no-install-recommends'
+    fi
     message step "Paquetes ($manager): ${packages[*]}"
     if (( !apply )); then return; fi
     command -v "$manager" >/dev/null || die "Falta $manager"
     case $manager in
         apt|apt-get)
             available_apt_packages
-            sudo "$manager" install "${packages[@]}" ;;
+            sudo "$manager" install "${flags[@]}" "${packages[@]}" ;;
         pacman) sudo pacman -S --needed "${packages[@]}" ;;
         dnf|yum) sudo "$manager" install "${packages[@]}" ;;
         brew) brew install "${packages[@]}" ;;

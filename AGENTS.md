@@ -29,6 +29,8 @@ Prioriza Kali y Debian. Mantén la actualización del sistema antes de instalar 
 
 ## Configuraciones y scripts
 
+- Las [preferencias del sistema](scripts/preferences.sh) son opcionales. Exige una selección explícita para cambiar alternativas, grupos o shell de inicio. No repitas esos cambios al actualizar o restaurar. Usa comandos simulados para probar operaciones privilegiadas.
+- En el README usa pocos emojis y reserva los encabezados enlazados para texto estable. Mantén los pasos de instalación en el README y explica en [Errores.md](Errores.md) cómo reconocer, diagnosticar y resolver cada problema.
 - Compara [home/bashrc](home/bashrc) y [home/zshrc](home/zshrc) al modificar alias, funciones o el orden del `PATH`. Respeta las diferencias de sintaxis e inicialización.
 - Mantén los módulos de [opt/dotfiles](opt/dotfiles) compatibles con Bash y Zsh. Conserva tanto Starship como los estilos clásicos de Bash y Powerlevel10k en Zsh. El selector `dotprompt` permite probar un tema en una shell hija y guardar la preferencia por separado. Las preferencias locales son datos y se excluyen de Git.
 - Revisa qué ocurre si falta una herramienta opcional. Conserva las alternativas existentes, como `bat`, `batcat` y `cat` para las ayudas.

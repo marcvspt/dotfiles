@@ -5,13 +5,13 @@ setup() {
     repo=$PWD
     distro=debian
     wsl=0
-    profile=full
-    groups='desktop developer cybersecurity server'
+    profile=cyber
     shells=both
 }
 @test "la base de cada familia incluye las dependencias de los alias y el prompt" {
-    groups=minimal
     for distro in debian kali arch fedora darwin; do
+        groups=minimal
+        profile=server
         select_packages
         for pkg in bat lsd fzf neovim starship zsh zsh-autosuggestions zsh-syntax-highlighting; do
             [[ " ${packages[*]} " == *" $pkg "* ]]
@@ -26,30 +26,49 @@ setup() {
         [[ " ${packages[*]} " == *" $pkg "* ]]
     done
 }
-@test "Kali y WSL distinguen paquetes gráficos, contenedores y utilidades X11" {
+@test "cyber WSL conserva las utilidades de consola de Kali y Docker" {
     distro=kali
     select_packages
     [[ " ${packages[*]} " == *' wireshark '* ]]
     wsl=1
-    groups='developer cybersecurity server'
+    groups=''
     shells=bash
     select_packages
-    for pkg in tcpdump xclip xterm suckless-tools; do
+    for pkg in tcpdump docker.io docker-compose shellcheck; do
         [[ " ${packages[*]} " == *" $pkg "* ]]
     done
-    for pkg in zsh zsh-autosuggestions zsh-syntax-highlighting chromium wireshark kitty docker.io libreoffice; do
+    for pkg in zsh zsh-autosuggestions zsh-syntax-highlighting chromium wireshark kitty xclip xterm suckless-tools libreoffice; do
         [[ " ${packages[*]} " != *" $pkg "* ]]
+    done
+}
+@test "standard sin interfaz equivale a server y cyber solo añade sus propias herramientas" {
+    for distro in debian kali; do
+        profile=server
+        wsl=0
+        select_packages
+        base="${packages[*]}"
+        [[ $base == *docker.io* && $base == *build-essential* && $base != *kitty* && $base != *shellcheck* ]]
+        profile=standard
+        select_packages
+        [[ " ${packages[*]} " == *' kitty '* && " ${packages[*]} " == *' xclip '* ]]
+        wsl=1
+        select_packages
+        [ "${packages[*]}" = "$base" ]
+        [[ " $groups " != *' desktop '* ]]
+        profile=cyber
+        select_packages
+        [[ " ${packages[*]} " == *' shellcheck '* && " ${packages[*]} " != *' chromium '* ]]
     done
 }
 @test "APT omite paquetes sin candidato y conserva los disponibles" {
     apt-cache() {
         case $2 in
-            bat|lsd) echo '  Candidate: 1.0' ;;
-            absent) echo '  Candidate: (none)' ;;
+            bat|lsd|bind9-dnsutils) echo '  Candidate: 1.0' ;;
+            absent|dnsutils) echo '  Candidate: (none)' ;;
             unknown) return 0 ;;
         esac
     }
-    packages=(bat absent unknown lsd)
+    packages=(bat absent unknown lsd dnsutils)
     available_apt_packages
-    [ "${packages[*]}" = 'bat lsd' ]
+    [ "${packages[*]}" = 'bat lsd bind9-dnsutils' ]
 }

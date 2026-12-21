@@ -18,7 +18,7 @@ setup() {
     export DOTFILES_STAGE=$BATS_TEST_TMPDIR
     export HOME=$DOTFILES_STAGE/home
     mkdir -p "$HOME"
-    run bash install.sh --profile full --packages --dry-run
+    run bash install.sh --profile cyber --packages --dry-run
     [ "$status" -eq 0 ]
     [[ $output == *"full-upgrade"*".bashrc"*"Paquetes"* ]]
     [ "$(grep -c 'sudo apt update' <<< "$output")" -eq 1 ]
@@ -70,7 +70,7 @@ setup() {
     export DOTFILES_STAGE=$BATS_TEST_TMPDIR
     export HOME=$DOTFILES_STAGE/home
     mkdir -p "$HOME"
-    run bash install.sh --profile full --packages --apply
+    run bash install.sh --profile cyber --packages --apply
     [ "$status" -ne 0 ]
     [ ! -e "$HOME/.bashrc" ]
 }

@@ -7,17 +7,18 @@ Consulta el [README](README.md) para conocer el entorno y la instalación. Si tr
 1. Indica qué herramienta, distribución y tipo de sesión afecta el cambio. Describe el comportamiento actual y el esperado.
 2. Revisa el archivo de origen, quién lo carga y su ruta de instalación. Mantén un objetivo por cambio y conserva el trabajo previo.
 3. Documenta los nuevos requisitos en el README. Distingue los paquetes necesarios de las herramientas opcionales. Añade a [Errores.md](Errores.md) los problemas reproducibles con su solución y el entorno donde se comprobó.
-4. Usa nombres en inglés para archivos nuevos y respeta los nombres exigidos por cada herramienta. Redacta la documentación y los commits en español, sin emojis.
+4. Usa nombres en inglés para archivos nuevos y respeta los nombres exigidos por cada herramienta. Redacta la documentación y los commits en español. Reserva los emojis para unos pocos puntos del README, como el título o una advertencia. Conserva los encabezados enlazados y los mensajes de commit sin emojis.
 
 Evita copiar perfiles completos desde tu equipo. Revisa el diff para excluir historiales, credenciales, claves privadas, rutas personales y datos sensibles en capturas o ejemplos.
 
 ## Verificación
 
-La [integración continua](.github/workflows/checks.yml) usa ShellCheck, shfmt y [pruebas Bats](tests/install.bats). En sesiones con IA, el propietario crea las ramas y ejecuta las pruebas e instalaciones. El agente trabaja en la rama actual y revisa los resultados.
+La [integración continua](.github/workflows/checks.yml) usa ShellCheck, shfmt y [pruebas Bats](tests). En sesiones con IA, el propietario crea las ramas y ejecuta las pruebas e instalaciones, salvo autorización expresa para comprobaciones concretas. El agente trabaja en la rama actual y revisa los resultados.
 
 | Cambio | Qué comprobar |
 | --- | --- |
 | Documentación | Enlaces, mayúsculas, bloques de código y correspondencia entre rutas de origen y destino. |
+| Preferencias del sistema | Comprueba la simulación, el rechazo de valores no permitidos y la conservación de membresías previas. Usa [sustitutos de los comandos privilegiados](tests/preferences.bats) en las pruebas. |
 | Bash o Zsh | Sintaxis, inicio interactivo, alias y orden del `PATH`. Si la función es compartida, compruébala en ambas shells. |
 | Prompt o Kitty | Abre una terminal de prueba y revisa el prompt, los símbolos, el contraste y la carga del tema. |
 | Vim, Nano, htop o Xdefaults | Comprueba en la aplicación correspondiente que se cargue el ajuste y que los atajos afectados funcionen. |
@@ -45,7 +46,7 @@ Para cambios en el instalador, ejecuta desde la raíz como usuario normal en Lin
 shellcheck -S error -s bash install.sh scripts/*.sh opt/dotfiles/*.sh opt/bin/*.sh
 shfmt -ln bash -i 4 -l install.sh scripts/*.sh opt/dotfiles/*.sh opt/bin/*.sh
 bats tests
-bash install.sh --profile full --packages --dry-run
+bash install.sh --profile cyber --packages --dry-run
 bash opt/bin/sys-update.sh --dry-run
 ```
 

@@ -1,3 +1,0 @@
-suckless-tools
-xclip
-xterm

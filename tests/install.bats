@@ -6,8 +6,8 @@ setup() {
     state=$HOME/.local/state/dotfiles
     unset WSL_DISTRO_NAME
 }
-@test "simulación sin efectos y perfil personalizado" {
-    run bash install.sh --profile custom --components developer,server --dry-run --packages
+@test "simulación sin efectos con el perfil standard de APT" {
+    run bash install.sh --profile standard --dry-run --packages
     [ "$status" -eq 0 ]
     [[ $output == *neovim* && $output == *tmux* ]]
     [ ! -e "$HOME/.local" ]
@@ -66,15 +66,35 @@ setup() {
 }
 @test "WSL excluye escritorio" {
     export WSL_DISTRO_NAME=Debian
-    run bash install.sh --profile full --packages --dry-run
+    run bash install.sh --profile cyber --packages --dry-run
     [ "$status" -eq 0 ]
-    [[ $output != *kitty* ]]
+    [[ $output != *kitty* && $output != *xclip* && $output == *docker.io* ]]
+}
+@test "WSL explícito persiste y evita configurar aplicaciones de escritorio" {
+    bash install.sh --profile standard --wsl --apply
+    grep -qx 'standard::both:copy::1' "$state/selection"
+    [ ! -e "$HOME/.Xdefaults" ]
+    [ ! -e "$HOME/.config/kitty" ]
+    run bash install.sh --update --packages --dry-run
+    [ "$status" -eq 0 ]
+    [[ $output == *--no-install-recommends* && $output != *xterm* ]]
+}
+@test "APT migra full guardado pero rechaza los perfiles retirados en instalaciones nuevas" {
+    mkdir -p "$state"
+    echo 'full::both:copy:' > "$state/selection"
+    run bash install.sh --update --dry-run --packages
+    [ "$status" -eq 0 ]
+    [[ $output == *cyber* && $output == *shellcheck* ]]
+    run bash install.sh --profile full --dry-run
+    [ "$status" -ne 0 ]
 }
 @test "preferencia de gestores y alternativas" {
     source opt/bin/sys-update.sh
     source scripts/packages.sh
     repo=$PWD
     groups=minimal
+    profile=standard
+    wsl=0
     shells=bash
     mkdir "$HOME/bin"
     for entry in apt apt-get dnf yum; do ln -s /bin/true "$HOME/bin/$entry"; done

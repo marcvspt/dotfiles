@@ -63,17 +63,19 @@ def source(project, stable=False):
     return revision, f"https://codeload.github.com/{project}/zip/{revision}", None
 
 
-def resolve(zsh, desktop, developer, legacy):
+def resolve(zsh, desktop, developer, legacy, fnm_only=False):
     system = {"Linux": "linux", "Darwin": "darwin"}[platform.system()]
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
     machine = "x86_64" if arch == "amd64" else "aarch64"
+    binary = "macos" if system == "darwin" else ("linux" if arch == "amd64" else arch)
+    if fnm_only:
+        return {"fnm": asset("Schniz/fnm", f"fnm-{binary}.zip")}
     target = "unknown-linux-musl" if system == "linux" else "apple-darwin"
     specs = {
         "fzf": asset("junegunn/fzf", "fzf-{version}-" + system + "_" + arch + ".tar.gz"),
         "starship": asset("starship/starship", f"starship-{machine}-{target}.tar.gz"),
     }
     if developer:
-        binary = "macos" if system == "darwin" else ("linux" if arch == "amd64" else arch)
         specs["fnm"] = asset("Schniz/fnm", f"fnm-{binary}.zip")
         specs["nvim"] = source("NvChad/starter")
     if desktop:

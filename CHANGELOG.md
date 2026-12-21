@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- Perfiles APT `standard`, `server` y `cyber`, con filtro de escritorio para WSL y WSLg.
+
+- Selección opcional de LibreWolf y Neovim como alternativas de Debian y de grupos para la cuenta actual.
+- Guía de migración, diagnóstico por síntomas y configuración de certificados de laboratorio en Firefox y Chromium.
+
 - Actualización previa del sistema y recomendación de reinicio.
 - Código personalizado bajo `/opt/dotfiles/$UID`, con perfiles mínimos de entrada y recuperación por cuenta.
 - Versiones externas de fzf, Starship, fnm, Powerlevel10k, plugins de Zsh, NvChad, FiraCode Nerd Font y pip2 opcional.
