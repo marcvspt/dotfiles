@@ -1,0 +1,3 @@
+chromium
+torbrowser-launcher
+wireshark

@@ -1,0 +1,21 @@
+name: Dotfiles
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: |
+          sudo apt update
+          sudo apt install -y bats zsh shellcheck shfmt
+      - name: Sintaxis y análisis
+        run: |
+          for file in install.sh scripts/*.sh opt/dotfiles/*.sh home/bashrc opt/dotfiles/profile.bash opt/bin/*.sh; do bash -n "$file"; done
+          for file in home/zshrc home/p10k.zsh opt/dotfiles/profile.zsh opt/dotfiles/*.sh; do zsh -fn "$file"; done
+          shellcheck -S error -s bash install.sh scripts/*.sh opt/dotfiles/*.sh opt/bin/*.sh
+          shfmt -ln bash -i 4 -l install.sh scripts/*.sh opt/dotfiles/*.sh opt/bin/*.sh
+      - name: Pruebas con HOME temporal
+        run: bats tests

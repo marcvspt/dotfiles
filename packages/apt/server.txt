@@ -1,0 +1,6 @@
+tmux
+rsync
+dnsutils
+ncat
+netmask
+net-tools

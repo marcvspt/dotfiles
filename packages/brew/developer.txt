@@ -1,0 +1,7 @@
+jq
+python
+node
+cmake
+make
+gettext
+httpie

@@ -1,0 +1,10 @@
+# Valores literales sin comillas. Copia este archivo como settings.conf.
+ENABLE_ALIASES=true
+ENABLE_FZF=true
+ENABLE_FNM=true
+ENABLE_GIT_PLUGIN=true
+EDITOR=nvim
+TERMINAL=kitty
+# BASH_PROMPT=starship
+# ZSH_PROMPT=p10k
+# THEME=dark

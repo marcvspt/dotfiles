@@ -1,0 +1,7 @@
+/backups/
+/settings.conf
+/config/dotfiles/settings.conf
+/config/dotfiles/*.prompt
+*.log
+.env
+.DS_Store

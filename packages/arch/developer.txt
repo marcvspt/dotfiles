@@ -1,0 +1,11 @@
+base-devel
+jq
+python
+python-pip
+nodejs
+npm
+cmake
+gcc
+make
+gettext
+httpie

@@ -1,0 +1,109 @@
+setup() {
+    export HOME="$BATS_TEST_TMPDIR/home with spaces"
+    export DOTFILES_STAGE="$BATS_TEST_TMPDIR"
+    mkdir -p "$HOME"
+    cd "$BATS_TEST_DIRNAME/.."
+    state=$HOME/.local/state/dotfiles
+    unset WSL_DISTRO_NAME
+}
+@test "simulación sin efectos y perfil personalizado" {
+    run bash install.sh --profile custom --components developer,server --dry-run --packages
+    [ "$status" -eq 0 ]
+    [[ $output == *neovim* && $output == *tmux* ]]
+    [ ! -e "$HOME/.local" ]
+    [ ! -e "$HOME/.bashrc" ]
+}
+@test "rechaza parámetros ambiguos" {
+    run bash install.sh --apply --dry-run
+    [ "$status" -ne 0 ]
+    run bash install.sh --restore ../otro --apply
+    [ "$status" -ne 0 ]
+    run bash install.sh --shell bash --prompt p10k
+    [ "$status" -ne 0 ]
+}
+@test "instalación repetible y desinstalación con recuperación" {
+    echo original > "$HOME/.bashrc"
+    bash install.sh --apply
+    bash install.sh --status
+    [ -x "$DOTFILES_STAGE/opt/dotfiles/$UID/bin/sys-update.sh" ]
+    [ -f "$DOTFILES_STAGE/opt/dotfiles/$UID/functions.sh" ]
+    [ ! -e "$HOME/.config/dotfiles/init.sh" ]
+    run bash install.sh --update --apply
+    [ "$status" -eq 0 ]
+    [[ $output == *'Sin cambios'* ]]
+    bash install.sh --uninstall --apply
+    grep -qx original "$HOME/.bashrc"
+    [ ! -e "$HOME/.zshrc" ]
+    bash install.sh --restore --apply
+    bash install.sh --status
+}
+@test "conserva enlaces y preferencias locales" {
+    echo original > "$HOME/other"
+    ln -s other "$HOME/.bashrc"
+    bash install.sh --mode link --shell bash --apply
+    [ -L "$HOME/.bashrc" ]
+    [ ! -e "$HOME/.zshrc" ]
+    echo ENABLE_FZF=false > "$HOME/.config/dotfiles/settings.conf"
+    bash install.sh --uninstall --apply
+    [ "$(readlink "$HOME/.bashrc")" = other ]
+    grep -qx original "$HOME/other"
+    grep -qx ENABLE_FZF=false "$HOME/.config/dotfiles/settings.conf"
+}
+@test "restaura un respaldo manual por ID" {
+    bash install.sh --apply
+    echo local > "$HOME/.vimrc"
+    bash install.sh --backup --apply
+    snapshot=$(<"$state/latest")
+    bash install.sh --update --apply
+    bash install.sh --restore "$snapshot" --apply
+    grep -qx local "$HOME/.vimrc"
+}
+@test "no atraviesa enlaces de directorio" {
+    ln -s "$BATS_TEST_TMPDIR" "$HOME/.config"
+    run bash install.sh --apply
+    [ "$status" -ne 0 ]
+    [ ! -e "$HOME/.bashrc" ]
+}
+@test "WSL excluye escritorio" {
+    export WSL_DISTRO_NAME=Debian
+    run bash install.sh --profile full --packages --dry-run
+    [ "$status" -eq 0 ]
+    [[ $output != *kitty* ]]
+}
+@test "preferencia de gestores y alternativas" {
+    source opt/bin/sys-update.sh
+    source scripts/packages.sh
+    repo=$PWD
+    groups=minimal
+    shells=bash
+    mkdir "$HOME/bin"
+    for entry in apt apt-get dnf yum; do ln -s /bin/true "$HOME/bin/$entry"; done
+    (
+        PATH=$HOME/bin
+        distro=debian
+        select_packages
+        [ "$manager" = apt ]
+        distro=fedora
+        select_packages
+        [ "$manager" = dnf ]
+    )
+    rm "$HOME/bin/apt" "$HOME/bin/dnf"
+    (
+        PATH=$HOME/bin
+        distro=ubuntu
+        select_packages
+        [ "$manager" = apt-get ]
+        distro=fedora
+        select_packages
+        [ "$manager" = yum ]
+    )
+}
+@test "preferencias independientes de Bash y Zsh" {
+    bash install.sh --apply
+    bash -ic 'dotprompt arch --save'
+    zsh -ic 'dotprompt classic --save'
+    grep -qx arch "$HOME/.config/dotfiles/bash.prompt"
+    grep -qx classic "$HOME/.config/dotfiles/zsh.prompt"
+    bash -ic '[[ $PS1 == *"\\H"* ]]'
+    zsh -ic '[[ $PS1 == *"%n"* ]]'
+}

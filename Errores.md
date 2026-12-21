@@ -3,16 +3,17 @@
 Para las configuraciones generales consulte el [README](README.md).
 
 - [Errores y soluciones](#errores-y-soluciones)
-  - [onfiguración para un máquina virtual](#configuración-para-un-máquina-virtual)
+  - [No funciona correctamente el PATH](#no-funciona-correctamente-el-path)
+  - [Configuración para una máquina virtual](#configuración-para-una-máquina-virtual)
   - [Comando `bat` no funciona](#comando-bat-no-funciona)
   - [Problemas con la hora y fecha](#problemas-con-la-hora-y-fecha)
   - [Virtual Box modo oscuro](#virtual-box-modo-oscuro)
 
-## No funciona correctamente el $PATH
+## No funciona correctamente el PATH
 
-Cambia el valor de la variable `main_user` en el archivo `.bashrc` y/o `.zshrc` por el usuario en que usaras en el sistema.
+Comprueba que exista `/opt/dotfiles/$UID/init.sh` y abre otra terminal. Los módulos usan `$HOME` y solo agregan directorios existentes. Revisa `command -v nombre` y ejecuta `bash install.sh --doctor` desde el repositorio para localizar archivos pendientes.
 
-## Configuración para un máquina virtual
+## Configuración para una máquina virtual
 
 Si no funciona el compartir clip-board, las carpetas compartidas o el reajuste de ventana instalar para Hipervisor *VirtualBox* usando las `vbox-guest-utils`:
 
@@ -36,7 +37,7 @@ sudo apt install -y open-vm-tools open-vm-tools-desktop
 
 ## Comando `bat` no funciona
 
-En versiones antiguas de `bat`, el comando es `batcat`, por lo que hay que sustituirlo por en el [zshrc](home/zshrc) si es requerido.
+Comprueba `command -v bat` y `command -v batcat`. Los [alias compartidos](opt/dotfiles/aliases.sh) detectan ambos ejecutables. Si desactivaste `ENABLE_ALIASES`, utiliza el nombre que devuelva la comprobación.
 
 
 ## Problemas con la hora y fecha

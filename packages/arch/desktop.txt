@@ -1,0 +1,12 @@
+kitty
+xterm
+noto-fonts-emoji
+alsa-utils
+docker-compose
+docker
+flameshot
+imagemagick
+dmenu
+xclip
+libreoffice-fresh
+libreoffice-fresh-es
