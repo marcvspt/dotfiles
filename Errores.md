@@ -12,9 +12,11 @@ Ambos comandos son de consulta. Un archivo marcado como pendiente puede ser una 
 | Síntoma | Revisa |
 | --- | --- |
 | El instalador rechaza el propietario de un directorio | [Permisos de /opt](#permisos-de-opt) |
-| APT falla o faltan paquetes | [Actualización y paquetes](#actualización-y-paquetes) |
+| Fallan bash-tools, las ayudas o la copia para root | [Ayudas compartidas y perfil de root](#ayudas-compartidas-y-perfil-de-root) |
+| El gestor falla o faltan paquetes | [Actualización y paquetes](#actualización-y-paquetes) |
 | La instalación se interrumpió o quieres deshacerla | [Bloqueos y recuperación](#bloqueos-y-recuperación) |
 | Faltan funciones, alias o comandos | [Shell y PATH](#shell-y-path) |
+| Node funciona pero falta pnpm | [Node y pnpm con fnm](#node-y-pnpm-con-fnm) |
 | El prompt, los iconos o Kitty se ven mal | [Prompt y fuentes](#prompt-y-fuentes) |
 | Fallan las descargas o Neovim conserva otra configuración | [Extras y versiones](#extras-y-versiones) |
 | El editor, navegador, grupo o shell no cambió | [Preferencias del sistema](#preferencias-del-sistema) |
@@ -40,6 +42,16 @@ sudo chmod 755 /opt
 
 No uses opciones recursivas. Si el instalador indica un enlace inesperado, examina su destino con `readlink` antes de cambiar nada. En una máquina compartida consulta al administrador.
 
+### Ayudas compartidas y perfil de root
+
+Si el instalador indica que conserva una ruta enlazada o ajena, revisa el propietario y el destino que muestra el error. Una instalación antigua puede tener enlaces desde root hacia una cuenta personal. No edites esos destinos como root. Conserva una copia antes de retirar cualquier enlace y comprueba que los directorios pertenezcan a la cuenta adecuada.
+
+Si necesitas deshacer cambios, conserva abierta la sesión administrativa y consulta los identificadores con `sudo ls -lt /opt/dotfiles/0/backups/`. Usa el ID de la operación que quieres deshacer en [la restauración del sistema](README.md#restaurar-archivos-del-sistema). El respaldo contiene solo los archivos modificados en esa operación. La restauración crea otro respaldo si hay cambios.
+
+Si faltan las utilidades, abre una terminal nueva y consulta `type -a colors.sh docker-purge.sh proc-mon.sh`. Revisa el [plan de bash-tools](README.md#utilidades-y-configuración-de-root). Elige `--bash-tools` o `--no-extras` según quieras descargar u omitir las utilidades. Combinarlos produce un error.
+
+Si `create_cert` o `ps_credential` indican que falta un archivo, comprueba `ls -l /opt/help/createcert /opt/help/pscredential`. Instalar los extras completos no activa las ayudas compartidas. Para añadirlas a una instalación existente revisa `bash install.sh --update --help-files --dry-run` y sustituye `--dry-run` por `--apply` cuando estés conforme.
+
 ## Actualización y paquetes
 
 **La instalación se detiene antes de copiar archivos.** Revisa el primer error de la terminal. La actualización previa sucede antes de abrir el registro de dotfiles. En Kali o Debian comprueba conectividad, espacio y estado de los paquetes.
@@ -55,11 +67,13 @@ apt-cache policy bat lsd starship
 - Si ves `Sin candidato en APT`, el instalador omite ese nombre. Comprueba el campo de candidato en `apt-cache policy`. Para Starship y fzf también existen [extras independientes](README.md#herramientas-externas-y-versiones).
 - Si elegiste un perfil pero no pediste paquetes, revisa el plan con `bash install.sh --update --packages --dry-run` después de la primera instalación.
 
+Si falta un paquete fuera de APT, consulta el nombre en el catálogo de tu distribución. En Fedora usa `dnf info bat` o `yum info bat` si falta DNF. En Arch usa `pacman -Si bat`. En macOS distingue las fórmulas (`brew info --formula bat`) de las aplicaciones (`brew info --cask kitty`). Sustituye el ejemplo por el nombre que aparezca en el error. Si no necesitas aplicaciones gráficas en macOS, selecciona `server`.
+
 Para instalar manualmente paquetes de esta guía en Kali o Debian, actualiza antes los índices y el sistema con `sudo apt update` y `sudo apt full-upgrade`. Revisa la transacción y reinicia cuando corresponda.
 
 ## Bloqueos y recuperación
 
-Los respaldos pertenecen a la cuenta que ejecutó el instalador. Comprueba qué versión quieres recuperar.
+Los [respaldos personales](README.md#respaldos-y-mantenimiento) pertenecen a la cuenta que ejecutó el instalador. Para las ayudas compartidas y root usa [la restauración del sistema](README.md#restaurar-archivos-del-sistema). Para tu cuenta, comprueba qué versión quieres recuperar.
 
 ```bash
 state="$HOME/.local/state/dotfiles"
@@ -107,6 +121,23 @@ type -a cat ls
 
 Los [alias](opt/dotfiles/aliases.sh) buscan primero `bat` y después `batcat`. Si solo existe el segundo, puedes invocarlo por ese nombre. Comprueba que `ENABLE_ALIASES` no esté en `false` en `~/.config/dotfiles/settings.conf`. Usa `command cat` y `command ls` para omitir temporalmente los alias.
 
+### Node y pnpm con fnm
+
+Abre una terminal nueva y comprueba qué versión de Node está activa y de dónde salen los comandos.
+
+```bash
+type -a fnm node npm pnpm
+fnm current
+node --version
+npm --version
+npm prefix -g
+pnpm --version
+```
+
+Si falta fnm, revisa si usaste `--no-extras` o desactivaste su inicialización con `ENABLE_FNM=false` en `~/.config/dotfiles/settings.conf`. Si cambiaste de versión de Node, prueba `fnm use default` y vuelve a comprobar pnpm. Cada versión tiene sus propios paquetes globales.
+
+Si el instalador indica que falta npm en la LTS, verifica la descarga de Node y revisa el plan con `bash install.sh --update --packages --dry-run`. Cuando hayas corregido la causa, repite con `--apply` en lugar de `--dry-run`. Evita `sudo npm` para las versiones de fnm.
+
 ## Prompt y fuentes
 
 1. Prueba `dotprompt classic`. Si abre otra shell, vuelve con `exit`. Si falla también el selector, revisa [Shell y PATH](#shell-y-path).
@@ -114,14 +145,16 @@ Los [alias](opt/dotfiles/aliases.sh) buscan primero `bat` y después `batcat`. S
 3. Si no se respeta tu elección, revisa `bash.prompt` o `zsh.prompt` en `~/.config/dotfiles/`. Una preferencia guardada con `--save` tiene prioridad sobre `settings.conf`.
 4. Si ves cuadros en lugar de iconos en Linux, ejecuta `fc-match "FiraCode Nerd Font Mono"` y verifica el nombre devuelto. Si la fuente ya está instalada, actualiza la caché con `fc-cache -f ~/.local/share/fonts` y vuelve a abrir la terminal.
 
-Kitty requiere `kitty.conf` y `color.ini` juntos en `~/.config/kitty/`. En WSL y WSLg, el instalador omite el grupo de escritorio. Si usas Windows Terminal, instala y selecciona la fuente en Windows.
+**Kitty se cierra al abrirlo.** La [configuración personal](kitty.md#comprobar-la-configuración) pide Zsh. Comprueba `command -v zsh` desde otra terminal. Si elegiste solo Bash, revisa la selección de shell y el archivo `~/.config/kitty/kitty.conf`. Conserva `color.ini` en el mismo directorio.
+
+**Faltan iconos.** En `standard` la [fuente de Kitty](README.md#fuentes) requiere extras completos. En WSL y WSLg se omite el escritorio. Sigue la [guía de Windows Terminal](windows-terminal.md#dotfiles-y-tipografía) para seleccionar la fuente en Windows.
 
 ## Extras y versiones
 
 - **Error de red o SHA-256.** Revisa la conexión y la fecha. Si falla la integridad, detén la descarga y revisa la publicación de origen. Para aplazar los extras, añade `--no-extras` al plan. Esto no evita la actualización del sistema.
 - **Falta Python.** Comprueba `python3 --version` para los extras y `command -v python2.7` para el lanzador heredado de pip2. Tener el lanzador no instala el intérprete.
 - **Neovim conserva su configuración.** El instalador respeta un `~/.config/nvim` propio. Comprueba `ls -ld ~/.config/nvim` y guarda tus cambios antes de decidir si quieres sustituirlo.
-- **No sabes qué se descargó.** Consulta `/opt/dotfiles/$UID/current/versions.json`. Los componentes externos activados se vuelven a consultar al actualizar.
+- **No sabes qué se descargó.** Consulta `/opt/dotfiles/$UID/current/versions.json` para los extras completos y `/opt/dotfiles/$UID/tools/versions.json` para bash-tools. Si solo instalaste fnm, puede que ninguno exista. Comprueba `fnm --version` y revisa [Node y pnpm](#node-y-pnpm-con-fnm).
 
 ## Preferencias del sistema
 
@@ -152,7 +185,7 @@ Comprueba el hipervisor con `systemd-detect-virt --vm` si está disponible. Inst
 
 ### VMware
 
-La instalación de [Open VM Tools](https://github.com/vmware/open-vm-tools) es manual y queda fuera de todos los perfiles. En un invitado con escritorio, tras actualizar el sistema, utiliza `sudo apt install open-vm-tools open-vm-tools-desktop`. En un servidor sin escritorio basta con `open-vm-tools`. Reinicia el invitado y comprueba el ajuste de resolución.
+La instalación de [Open VM Tools](https://github.com/vmware/open-vm-tools) es manual y queda fuera de todos los perfiles. En un invitado Kali o Debian con escritorio, tras actualizar el sistema, utiliza `sudo apt install open-vm-tools open-vm-tools-desktop`. En un servidor sin escritorio basta con `open-vm-tools`. Reinicia el invitado y comprueba el ajuste de resolución.
 
 ### VirtualBox en modo oscuro
 

@@ -1,8 +1,8 @@
-# Los catálogos APT son capas. La misma selección controla archivos y extras.
-apt_profile() {
+# Los catálogos son capas. La misma selección controla archivos y extras.
+select_profile() {
     case $profile in
         standard|server|cyber) ;;
-        *) die 'Perfiles APT disponibles: standard, server y cyber' ;;
+        *) die 'Perfiles disponibles: standard, server y cyber' ;;
     esac
     groups='server developer'
     if [[ $profile != server && $wsl == 0 ]]; then groups+=' desktop'; fi
@@ -12,20 +12,15 @@ select_packages() {
     local group pkg list
     local -a catalogs=()
     choose_manager
+    select_profile
     packages=()
-    if [[ $family == apt ]]; then
-        apt_profile
-        catalogs=(server)
-        if [[ " $groups " == *' desktop '* ]]; then catalogs+=(standard); fi
-        if [[ $profile == cyber ]]; then
-            catalogs+=(cyber)
-            if (( !wsl )); then catalogs+=(ui); fi
-        fi
-    else
-        catalogs=(minimal)
-        for group in $groups; do
-            if [[ $group != minimal ]]; then catalogs+=("$group"); fi
-        done
+    casks=()
+    formulae=()
+    catalogs=(server)
+    if [[ " $groups " == *' desktop '* ]]; then catalogs+=(standard); fi
+    if [[ $profile == cyber ]]; then
+        catalogs+=(cyber)
+        if (( !wsl )); then catalogs+=(ui); fi
     fi
     if [[ $shells != bash ]]; then catalogs+=(zsh); fi
     for group in "${catalogs[@]}"; do
@@ -38,6 +33,12 @@ select_packages() {
             [[ $pkg =~ ^[a-zA-Z0-9.+@_-]+$ ]] || die "Paquete inválido en $list"
             case " ${packages[*]} " in *" $pkg "*) continue ;; esac
             packages+=("$pkg")
+            if [[ $family == brew ]]; then
+                case $group in
+                    standard|ui) casks+=("$pkg") ;;
+                    *) formulae+=("$pkg") ;;
+                esac
+            fi
         done < "$list"
     done
 }
@@ -71,6 +72,25 @@ available_apt_packages() {
     packages=("${available[@]}")
 }
 
+# DNF y Yum incluyen la arquitectura en la primera columna de la lista.
+available_rpm_packages() {
+    local names pkg
+    local -a available=() missing=()
+    names=$(sudo "$manager" -q list | awk -v wanted="${packages[*]}" '
+        BEGIN { n = split(wanted, p); for (i = 1; i <= n; i++) keep[p[i]] = 1 }
+        { sub(/\.[^.]+$/, "", $1); if ($1 in keep) print $1 }
+    ') || die "Error consultando $manager"
+    for pkg in "${packages[@]}"; do
+        if grep -Fxq "$pkg" <<< "$names"; then available+=("$pkg")
+        else missing+=("$pkg"); fi
+    done
+    (( ${#available[@]} )) || die "No se encontraron paquetes del perfil en $manager"
+    if (( ${#missing[@]} )); then
+        message warn "Sin candidato en $manager, se omiten: ${missing[*]}" >&2
+    fi
+    packages=("${available[@]}")
+}
+
 install_packages() {
     local -a flags=()
     [[ $manager != unknown ]] || die 'Distribución sin catálogo de paquetes'
@@ -86,7 +106,11 @@ install_packages() {
             available_apt_packages
             sudo "$manager" install "${flags[@]}" "${packages[@]}" ;;
         pacman) sudo pacman -S --needed "${packages[@]}" ;;
-        dnf|yum) sudo "$manager" install "${packages[@]}" ;;
-        brew) brew install "${packages[@]}" ;;
+        dnf|yum)
+            available_rpm_packages
+            sudo "$manager" install "${packages[@]}" ;;
+        brew)
+            brew install --formula "${formulae[@]}"
+            if (( ${#casks[@]} )); then brew install --cask "${casks[@]}"; fi ;;
     esac
 }

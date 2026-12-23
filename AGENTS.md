@@ -4,18 +4,24 @@ Lee [README.md](README.md) y [CONTRIBUTING.md](CONTRIBUTING.md) antes de editar.
 
 ## Contexto y rutas
 
-Este repositorio reúne configuraciones de terminal y utilidades para Kali Linux y Debian. El README distingue algunos pasos para WSL. Comprueba qué entorno afecta cada cambio antes de generalizarlo.
+Este repositorio prioriza Kali Linux y Debian. Arch Linux, Fedora y macOS con Homebrew tienen soporte experimental. Comprueba la [selección de perfiles](README.md#perfiles-comunes) y el [filtro de WSL y WSLg](README.md#wsl-y-wslg) antes de generalizar un cambio.
 
 | Origen | Destino | Relación que debes revisar |
 | --- | --- | --- |
 | `home/` | Directorio personal | El punto inicial se añade al instalar. Por ejemplo, [home/zshrc](home/zshrc) se copia a `~/.zshrc`. |
 | `config/` | `~/.config/` | Conserva las subcarpetas. [kitty.conf](config/kitty/kitty.conf) incluye [color.ini](config/kitty/color.ini). |
 | `opt/bin/` | `/opt/dotfiles/$UID/bin/` | Actualizador privado en el PATH de ambas shells. |
-| `opt/help/` | `/opt/help/` | Las funciones de ambas shells muestran estos archivos como texto. Revisa las referencias al cambiar nombres o rutas. |
+| [Módulos de terminal](opt/dotfiles) | `/opt/dotfiles/$UID/` | Las entradas personales cargan `profile.bash` o `profile.zsh`. Ambas usan `init.sh`. |
+| [Perfil de root](opt/dotfiles/root.sh) | `/opt/dotfiles/0/` | Solo con `--root-config`. Las entradas de root cargan su propio perfil y su copia de los alias. |
+| `opt/help/` | `/opt/help/` | `--help-files` copia las ayudas seleccionadas como texto. Revisa el inventario de [system.py](scripts/system.py). |
 
-El instalador [install.sh](install.sh) gestiona archivos personales con [scripts/files.sh](scripts/files.sh). Revisa el inventario, la selección de perfil y la recuperación al modificar rutas. Conserva la simulación por defecto, la confirmación explícita y los respaldos antes de sustituir archivos. El código personalizado se instala en `/opt/dotfiles/$UID/` con permisos privados. En el directorio personal solo deben quedar entradas de inicio, preferencias, archivos de aplicación y datos de usuario. Las ayudas históricas en `/opt/help` son manuales.
+El instalador [install.sh](install.sh) gestiona archivos personales con [scripts/files.sh](scripts/files.sh). Revisa el inventario, la selección de perfil y la recuperación al modificar rutas. Conserva la simulación por defecto, la confirmación explícita y los respaldos antes de sustituir archivos. El código personalizado se instala en `/opt/dotfiles/$UID/` con permisos privados. En el directorio personal solo deben quedar entradas de inicio, preferencias, archivos de aplicación y datos de usuario.
+
+Las utilidades de bash-tools tienen su propio enlace privado `tools`. Conserva la lista explícita de archivos en [extras.py](scripts/extras.py). Las opciones `--root-config` y `--help-files` se solicitan por separado al instalar o actualizar. Mantén la [restauración del sistema](README.md#restaurar-archivos-del-sistema) separada de la [recuperación personal](README.md#respaldos-y-mantenimiento). Revisa [system.sh](scripts/system.sh) y sus [pruebas sin privilegios](tests/system.bats). Root solo carga copias propias, nunca módulos ni enlaces de un usuario normal.
 
 Los catálogos viven en [packages](packages) y se seleccionan en [scripts/packages.sh](scripts/packages.sh). Prioriza siempre `apt` sobre `apt-get` y `dnf` sobre `yum` en Fedora. Usa la segunda opción solo si falta la primera. No agregues operaciones de paquetes a la inicialización de una shell.
+
+En todas las familias, `server.txt` es la base común y `standard.txt` añade el escritorio. El perfil `cyber` añade `cyber.txt` y los extras gráficos de `ui.txt`. WSL omite ambas listas gráficas en Linux. En macOS esas listas contienen exclusivamente casks de Homebrew. Mantén Node.js y npm fuera de todos los catálogos. [node.sh](scripts/node.sh) usa la LTS de fnm para instalar pnpm sin privilegios durante la instalación o actualización.
 
 ## Antes de editar
 
@@ -30,7 +36,7 @@ Prioriza Kali y Debian. Mantén la actualización del sistema antes de instalar 
 ## Configuraciones y scripts
 
 - Las [preferencias del sistema](scripts/preferences.sh) son opcionales. Exige una selección explícita para cambiar alternativas, grupos o shell de inicio. No repitas esos cambios al actualizar o restaurar. Usa comandos simulados para probar operaciones privilegiadas.
-- En el README usa pocos emojis y reserva los encabezados enlazados para texto estable. Mantén los pasos de instalación en el README y explica en [Errores.md](Errores.md) cómo reconocer, diagnosticar y resolver cada problema.
+- En el README usa pocos emojis y conserva las anclas enlazadas. Mantén los pasos de instalación en el README y explica en [Errores.md](Errores.md) cómo reconocer, diagnosticar y resolver cada problema. Revisa [Kitty](kitty.md) y [Windows Terminal](windows-terminal.md) cuando cambien atajos, fuentes o perfiles de escritorio.
 - Compara [home/bashrc](home/bashrc) y [home/zshrc](home/zshrc) al modificar alias, funciones o el orden del `PATH`. Respeta las diferencias de sintaxis e inicialización.
 - Mantén los módulos de [opt/dotfiles](opt/dotfiles) compatibles con Bash y Zsh. Conserva tanto Starship como los estilos clásicos de Bash y Powerlevel10k en Zsh. El selector `dotprompt` permite probar un tema en una shell hija y guardar la preferencia por separado. Las preferencias locales son datos y se excluyen de Git.
 - Revisa qué ocurre si falta una herramienta opcional. Conserva las alternativas existentes, como `bat`, `batcat` y `cat` para las ayudas.

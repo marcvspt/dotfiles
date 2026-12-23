@@ -1,0 +1,8 @@
+dmenu
+flameshot
+kitty
+libreoffice-fresh
+libreoffice-fresh-es
+noto-fonts-emoji
+xclip
+xterm

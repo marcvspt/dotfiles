@@ -1,0 +1,5 @@
+gnupg
+openssl
+openvpn
+shellcheck
+ufw

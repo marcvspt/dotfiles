@@ -37,7 +37,9 @@ Si abriste Linux mediante `wsl.exe` desde PowerShell, el perfil de Windows Termi
 
 ## Dotfiles y tipografía
 
-Windows Terminal controla los paneles, las teclas y la fuente. Bash o Zsh dentro de WSL cargan los [dotfiles de Linux](README.md#archivos-y-preferencias). El instalador omite el escritorio en WSL y WSLg. Los atajos de [Kitty](kitty.md) no se transfieren a Windows Terminal.
+Windows Terminal controla los paneles, las teclas y la fuente. Bash o Zsh dentro de WSL cargan los [dotfiles de Linux](README.md#archivos-y-preferencias). Los atajos de [Kitty](kitty.md) no se transfieren a Windows Terminal.
+
+Ejecuta el [inicio rápido](README.md#inicio-rápido) dentro de la distribución Linux. El instalador [detecta WSL y WSLg](README.md#wsl-y-wslg) y omite el escritorio. Para desarrollo, `standard` y `server` solicitan los mismos paquetes en WSL. El perfil `cyber` añade las utilidades de seguridad de consola.
 
 Si faltan iconos, instala [FiraCode Nerd Font Mono](https://www.nerdfonts.com/font-downloads) en Windows. En **Configuración → Perfiles → tu distribución → Apariencia**, selecciona esa fuente, guarda y abre una pestaña nueva. Para deshacerlo, vuelve a seleccionar la fuente anterior.
 
@@ -45,7 +47,7 @@ Si faltan iconos, instala [FiraCode Nerd Font Mono](https://www.nerdfonts.com/fo
 
 ## Mantener sesiones con tmux
 
-Para retomar procesos después de cerrar la terminal, inicia tmux **dentro de Linux**. Está incluido en el [catálogo APT de servidor](packages/apt/server.txt). Comprueba su disponibilidad con `command -v tmux`. Si devuelve una ruta, crea una sesión desde Bash o Zsh.
+Para retomar procesos después de cerrar la terminal, inicia tmux **dentro de Linux**. Los tres perfiles incluyen tmux en la [base de consola](README.md#perfiles-comunes) al usar `--packages`. Comprueba su disponibilidad con `command -v tmux`. Si devuelve una ruta, crea una sesión desde Bash o Zsh.
 
 ```bash
 tmux new -s trabajo

@@ -151,11 +151,11 @@ fi
 ## Formato de 'PS Credential' de Windows
 function ps_credential() {
 	if command -v bat >/dev/null 2>&1; then
-		/usr/bin/bat -l powershell --paging=never /opt/help/pscredential
+		command bat -l powershell --paging=never /opt/help/pscredential
 	elif command -v batcat >/dev/null 2>&1; then
-		/usr/bin/batcat -l powershell --paging=never /opt/help/pscredential
+		command batcat -l powershell --paging=never /opt/help/pscredential
 	else
-		/usr/bin/cat /opt/help/pscredential
+		command cat /opt/help/pscredential
 	fi
 }
 
@@ -173,10 +173,10 @@ function persistence() {
 ## Comandos para crear certificados digitales
 function create_cert() {
 	if command -v bat >/dev/null 2>&1; then
-		/usr/bin/bat -l bash --paging=never /opt/help/createcert
+		command bat -l bash --paging=never /opt/help/createcert
 	elif command -v batcat >/dev/null 2>&1; then
-		/usr/bin/batcat -l bash --paging=never /opt/help/createcert
+		command batcat -l bash --paging=never /opt/help/createcert
 	else
-		/usr/bin/cat /opt/help/createcert
+		command cat /opt/help/createcert
 	fi
 }

@@ -5,7 +5,7 @@ inventory() {
         .config/kitty/color.ini .config/kitty/kitty.conf
         opt/dotfiles/init.sh opt/dotfiles/aliases.sh opt/dotfiles/functions.sh
         opt/dotfiles/prompt.sh opt/dotfiles/profile.bash opt/dotfiles/profile.zsh
-        opt/bin/sys-update.sh opt/bin/fnm opt/dotfiles/current .config/nvim
+        opt/bin/sys-update.sh opt/bin/fnm opt/dotfiles/current opt/dotfiles/tools .config/nvim
         .local/share/fonts/DotfilesFiraCode Library/Fonts/DotfilesFiraCode
         .config/dotfiles/init.sh .config/dotfiles/aliases.sh
         .config/dotfiles/functions.sh .config/dotfiles/prompt.sh
@@ -15,6 +15,7 @@ inventory() {
 selected() {
     case $1 in
         opt/dotfiles/current) (( extras )) ;;
+        opt/dotfiles/tools) (( tools )) ;;
         opt/bin/fnm) (( fnm_only )) ;;
         .config/nvim) [[ $extras == 1 && " $groups " == *' developer '* ]] ;;
         .local/share/fonts/DotfilesFiraCode) [[ $extras == 1 && $distro != darwin && " $groups " == *' desktop '* ]] ;;
@@ -22,7 +23,8 @@ selected() {
         .bashrc|opt/dotfiles/profile.bash) [[ $shells != zsh ]] ;;
         .zshrc|.p10k.zsh|opt/dotfiles/profile.zsh) [[ $shells != bash ]] ;;
         .config/dotfiles/*.sh) recorded "$state/base/$1" && exists "$HOME/$1" ;;
-        .Xdefaults|.config/kitty/*) [[ " $groups " == *' desktop '* ]] ;;
+        .Xdefaults) [[ $distro != darwin && " $groups " == *' desktop '* ]] ;;
+        .config/kitty/*) [[ " $groups " == *' desktop '* ]] ;;
         *.prompt) [[ -n $prompt && ( $shells == both || $1 == */"$shells".prompt ) ]] ;;
         *) return 0 ;;
     esac
@@ -92,15 +94,14 @@ release_lock() {
 manage_files() {
     local rel dest src kind prefix previous='' backup selection warnings=0 tool method
     local -a changes
-    local release='' z=0 desktop=0 developer=0 refresh_fonts=0
+    local release='' tools_release='' z=0 desktop=0 developer=0 refresh_fonts=0
     if [[ $shells != bash ]]; then z=1; fi
     if [[ " $groups " == *' desktop '* ]]; then desktop=1; fi
     if [[ " $groups " == *' developer '* ]]; then developer=1; fi
     changes=()
     inventory
     check_parent "$state/selection"
-    selection="$profile:$components:$shells:$mode:$prompt"
-    if [[ $family == apt ]]; then selection+=":$force_wsl"; fi
+    selection="$profile::$shells:$mode:$prompt:$force_wsl"
     if [[ $action == restore ]]; then
         if [[ -z $snapshot ]]; then
             if [[ -f $state/latest ]]; then read -r snapshot < "$state/latest"; fi
@@ -114,6 +115,11 @@ manage_files() {
     fi
     if [[ $action == doctor ]]; then
         message info "Entorno: $virtualization | Shell de inicio: ${SHELL:-desconocida}"
+        if [[ -L $opt_dir/tools ]]; then
+            for tool in colors.sh docker-purge.sh proc-mon.sh; do
+                if [[ ! -x $opt_dir/tools/bin/$tool ]]; then message warn "Falta bash-tools: $tool"; fi
+            done
+        fi
         if [[ $virtualization == oracle ]]; then message info 'VirtualBox: consulta Errores.md para Guest Additions'; fi
         for tool in bash zsh starship fzf fnm node npm pnpm nvim bat lsd "$manager" dircolors nmcli; do
             if [[ -x $opt_dir/current/bin/$tool || -x $opt_dir/bin/$tool ]] || command -v "$tool" >/dev/null; then
@@ -151,7 +157,7 @@ manage_files() {
         destination "$rel"
         check_parent "$dest"
         case $rel in
-            opt/dotfiles/current|.config/nvim|*/DotfilesFiraCode)
+            opt/dotfiles/current|opt/dotfiles/tools|.config/nvim|*/DotfilesFiraCode)
                 if exists "$dest" && ! recorded "$state/base/$rel"; then
                     if [[ -n $previous ]] && recorded "$previous/$rel"; then die "Destino ajeno: $dest"; fi
                     if selected "$rel"; then message warn "Se conserva la ruta existente: $dest"; fi
@@ -173,7 +179,7 @@ manage_files() {
                 opt/bin/fnm)
                     kind=change
                     if [[ -x $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
-                opt/dotfiles/current|.config/nvim|*/DotfilesFiraCode)
+                opt/dotfiles/current|opt/dotfiles/tools|.config/nvim|*/DotfilesFiraCode)
                     kind=change
                     if [[ -d $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
                 .config/dotfiles/*.sh) kind=retire ;;
@@ -210,6 +216,17 @@ manage_files() {
         exec 2> >(tee -a "$state/errors.log" >&2)
     fi
     if (( packages_requested )); then install_packages; fi
+    if (( tools )) && [[ $action == install || $action == update ]]; then
+        message step 'bash-tools: colors.sh, docker-purge.sh y proc-mon.sh'
+        if (( apply )); then
+            command -v python3 >/dev/null || die 'bash-tools requiere Python 3'
+            tools_release=$(python3 -I -B "$repo/scripts/extras.py" "$opt_dir/releases" --bash-tools)
+            [[ $tools_release == "$opt_dir/releases/"* ]] || die 'Ruta de bash-tools inválida'
+            for tool in colors.sh docker-purge.sh proc-mon.sh; do
+                [[ -x $tools_release/bin/$tool ]] || die "Falta $tool en bash-tools"
+            done
+        fi
+    fi
     if [[ $fnm_only == 1 && ( $action == install || $action == update ) ]]; then
         message step 'Descargar fnm sin activar los demás extras'
         if (( apply )); then
@@ -229,9 +246,9 @@ manage_files() {
             [[ $release == "$opt_dir/releases/"* && -f $release/versions.json ]] || die 'Versión incompleta'
         fi
     fi
-    if [[ $family == apt && ( $action == install || $action == update ) && ( $fnm_only == 1 || $extras == 1 ) ]]; then
+    if [[ $family != unknown && ( $action == install || $action == update ) && ( $fnm_only == 1 || $extras == 1 ) ]]; then
         message step 'fnm → Node.js LTS con npm → pnpm global para esa versión'
-        if (( apply )); then install_node_tools "$release/bin/fnm"; fi
+        if (( apply )) && [[ -z ${DOTFILES_STAGE:-} ]]; then install_node_tools "$release/bin/fnm"; fi
     fi
     if [[ ${#changes[@]} == 0 && $action != backup && $action != uninstall && $action != restore && -f $state/selection && $(<"$state/selection") == "$selection" ]]; then
         message ok 'Sin cambios'
@@ -245,7 +262,7 @@ manage_files() {
     for rel in "${files[@]}"; do
         destination "$rel"
         if [[ -d $dest && ! -L $dest ]]; then continue; fi
-        if [[ -L $dest ]] && ! recorded "$state/base/$rel" && [[ $rel == .config/nvim || $rel == */DotfilesFiraCode || $rel == opt/dotfiles/current ]]; then continue; fi
+        if [[ -L $dest ]] && ! recorded "$state/base/$rel" && [[ $rel == .config/nvim || $rel == */DotfilesFiraCode || $rel == opt/dotfiles/current || $rel == opt/dotfiles/tools ]]; then continue; fi
         if selected "$rel" || recorded "$state/base/$rel" || { [[ -n $previous ]] && recorded "$previous/$rel"; }; then
             record "$backup/$rel" "$dest"
         fi
@@ -268,6 +285,7 @@ manage_files() {
             case $rel in
                 opt/bin/fnm) replace_file "$dest" "$release/bin/fnm" link ;;
                 opt/dotfiles/current) replace_file "$dest" "$release" link ;;
+                opt/dotfiles/tools) replace_file "$dest" "$tools_release" link ;;
                 .config/nvim) replace_file "$dest" "$release/nvim" link ;;
                 */DotfilesFiraCode) replace_file "$dest" "$release/fonts" link ;;
                 *.prompt) replace_file "$dest" '' prompt ;;

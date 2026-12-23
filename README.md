@@ -1,14 +1,16 @@
 # Dotfiles 🛠️
 
-Configuración de terminal para **Kali Linux y Debian**. Incluye perfiles de Bash y Zsh, prompts, alias, editores, Kitty, XTerm y htop. Puedes revisar los cambios antes de instalarlos y recuperar la configuración anterior.
+Configuración de terminal para **Kali Linux y Debian**, con soporte experimental para Arch Linux, Fedora y macOS con Homebrew. Incluye perfiles de Bash y Zsh, prompts, alias, editores, Kitty, XTerm y htop. Puedes revisar los cambios antes de instalarlos y recuperar la configuración anterior.
 
 | Quiero… | Ir a |
 | --- | --- |
 | 🚀 Preparar una máquina nueva | [Inicio rápido](#inicio-rápido) · [Perfiles y distribuciones](#perfiles-y-distribuciones) |
+| Elegir qué instalar en WSL | [Perfiles sin escritorio](#wsl-y-wslg) · [Fuente y paneles en Windows](windows-terminal.md#dotfiles-y-tipografía) |
 | 🎨 Personalizar la terminal | [Archivos y preferencias](#archivos-y-preferencias) · [Cambiar prompt](#cambiar-prompt) · [Fuentes](#fuentes) |
 | Dividir la pantalla y consultar atajos | [Kitty en Linux](kitty.md) · [Windows Terminal con WSL](windows-terminal.md) |
 | ⚙️ Elegir navegador, editor, grupos o shell | [Preferencias del sistema](#preferencias-del-sistema) |
-| 📦 Instalar herramientas adicionales | [Versiones externas](#herramientas-externas-y-versiones) · [Aplicaciones manuales](#aplicaciones-de-instalación-manual) |
+| 📦 Instalar herramientas adicionales | [Node.js y pnpm](#nodejs-y-pnpm-con-fnm) · [Extras](#herramientas-externas-y-versiones) · [Aplicaciones manuales](#aplicaciones-de-instalación-manual) |
+| Configurar las ayudas compartidas o root | [bash-tools, ayudas y root](#utilidades-y-configuración-de-root) · [Recuperación del sistema](#restaurar-archivos-del-sistema) |
 | 🌐 Configurar el navegador | [Extensiones](#extensiones-de-navegador) · [Certificados de Burp Suite y ZAP](#certificados-de-burp-suite-y-zap) · [Dominios locales](#dominios-locales-y-tld-personalizados) |
 | 🔧 Mantener o recuperar el entorno | [Respaldos](#respaldos-y-mantenimiento) · [Actualización del sistema](#actualización-del-sistema) · [Errores y soluciones](Errores.md) |
 
@@ -16,7 +18,7 @@ Configuración de terminal para **Kali Linux y Debian**. Incluye perfiles de Bas
 
 ## 🚀 Inicio rápido
 
-Usa una cuenta normal con Bash 4.4 o posterior. Para instalar en Kali o Debian necesitas acceso a `sudo` y conexión a los repositorios del sistema. Los extras requieren Python 3.8 o posterior. Si ya tienes el repositorio, abre su directorio y omite la clonación.
+Usa una cuenta normal con Bash 4.4 o posterior. Para clonar necesitas Git. En Kali y Debian necesitas acceso a `sudo` y conexión a los repositorios del sistema. Las descargas externas, incluido fnm, requieren Python 3.8 o posterior. Si ya tienes el repositorio, abre su directorio y omite la clonación.
 
 ```bash
 git clone https://github.com/marcvspt/dotfiles.git
@@ -25,8 +27,10 @@ cd dotfiles
 
 ### 1. Revisar el plan
 
+Este ejemplo instala `standard`, el perfil predeterminado, con Bash y Zsh. Para una máquina sin escritorio elige `server`. Si quieres también las herramientas de seguridad y los extras completos, elige `cyber`. Usa la misma selección al revisar y al aplicar.
+
 ```bash
-bash install.sh --profile cyber --shell both --packages --dry-run
+bash install.sh --profile standard --shell both --packages --dry-run
 ```
 
 Revisa la distribución detectada, las rutas de destino y los paquetes. La simulación no escribe archivos, descarga extras ni consulta qué versiones de paquetes están disponibles. Para elegir las opciones con un asistente, ejecuta `bash install.sh` sin argumentos en una terminal.
@@ -35,8 +39,10 @@ Revisa la distribución detectada, las rutas de destino y los paquetes. La simul
 
 > ⚠️ **La instalación y `--update --apply` actualizan primero el sistema**, incluso si omites `--packages`. En Kali y Debian se ejecutan `sudo apt update` y `sudo apt full-upgrade`. Revisa las posibles eliminaciones antes de aceptar. Un fallo detiene el proceso. El respaldo de dotfiles no revierte operaciones del gestor de paquetes.
 
+En macOS sigue antes las [indicaciones para Homebrew](#distribuciones-y-gestores) y añade `--system-updated` al aplicar.
+
 ```bash
-bash install.sh --profile cyber --shell both --packages --apply
+bash install.sh --profile standard --shell both --packages --apply
 ```
 
 Se recomienda reiniciar la máquina después de la actualización. En WSL reinicia la distribución. El instalador muestra el aviso y continúa sin reiniciar automáticamente.
@@ -56,25 +62,39 @@ bash install.sh --doctor
 
 ## 📦 Perfiles y distribuciones
 
-### Kali, Debian y familia APT
+### Perfiles comunes
 
-Los tres perfiles comparten los [paquetes de consola](packages/apt/server.txt). Con `--packages` se solicita la selección de la tabla. Sin esa opción se gestionan los archivos de configuración. La selección de Zsh añade [tres paquetes](packages/apt/zsh.txt) para la shell y sus complementos.
+Todos los gestores usan los mismos tres perfiles. Cada familia tiene sus propios paquetes. En una instalación nueva, sin `--packages` ni extras se configuran los archivos y se actualiza el sistema. Con `--packages` se solicita la selección de la tabla y se instala [Node.js con fnm](#nodejs-y-pnpm-con-fnm), salvo que uses `--no-extras`. Elegir Zsh o ambas shells añade `zsh.txt` al catálogo.
 
 | Perfil | Qué incluye | Con `--wsl` |
 | --- | --- | --- |
-| `standard` (predeterminado) | Terminal, desarrollo, Docker, utilidades de servidor y [escritorio](packages/apt/standard.txt). | La misma selección de paquetes que `server`. |
-| `server` | Todo lo que funciona sin escritorio, incluidos Docker, compiladores, Neovim, fzf y Starship. | Sin cambios. |
-| `cyber` | El antiguo `full`. Incluye `standard`, [seguridad](packages/apt/cyber.txt) y, en Kali, [utilidades de consola](packages/apt/kali.txt) y [aplicaciones gráficas](packages/apt/kali-desktop.txt). | Conserva la parte de consola y seguridad. |
+| `standard` (predeterminado) | Base de consola de `server.txt` y aplicaciones gráficas de `standard.txt`. | Los mismos paquetes que `server`. |
+| `server` | Terminal, desarrollo y utilidades sin escritorio. Incluye Docker en Linux. | Sin cambios. |
+| `cyber` | Todo `standard`, las utilidades de `cyber.txt` y las aplicaciones de `ui.txt`. | Conserva `server` y las utilidades de `cyber.txt`. |
 
-**WSL y WSLg se detectan automáticamente.** Usa `--wsl` para forzar el mismo filtro. Se guarda en la selección de APT para futuras actualizaciones. Para dejar de forzarlo, vuelve a instalar el perfil sin la opción. La detección automática seguirá activa.
+| Familia | Base | Escritorio | Seguridad | Aplicaciones de cyber | Shell opcional |
+| --- | --- | --- | --- | --- | --- |
+| Kali y Debian | [server.txt](packages/apt/server.txt) | [standard.txt](packages/apt/standard.txt) | [cyber.txt](packages/apt/cyber.txt) | [ui.txt](packages/apt/ui.txt) | [zsh.txt](packages/apt/zsh.txt) |
+| Arch | [server.txt](packages/arch/server.txt) | [standard.txt](packages/arch/standard.txt) | [cyber.txt](packages/arch/cyber.txt) | [ui.txt](packages/arch/ui.txt) | [zsh.txt](packages/arch/zsh.txt) |
+| Fedora | [server.txt](packages/fedora/server.txt) | [standard.txt](packages/fedora/standard.txt) | [cyber.txt](packages/fedora/cyber.txt) | [ui.txt](packages/fedora/ui.txt) | [zsh.txt](packages/fedora/zsh.txt) |
+| macOS | [server.txt](packages/brew/server.txt) | [standard.txt](packages/brew/standard.txt) | [cyber.txt](packages/brew/cyber.txt) | [ui.txt](packages/brew/ui.txt) | [zsh.txt](packages/brew/zsh.txt) |
 
-- `standard --wsl` y `cyber --wsl` omiten Kitty, XTerm, Flameshot, las fuentes de emoji de escritorio, `suckless-tools`, `xclip` y LibreOffice con idioma y ayuda en español. En Kali, `cyber --wsl` también omite Chromium, Tor Browser Launcher y Wireshark.
+### WSL y WSLg
+
+**Para Windows Terminal con WSL, elige `standard`** si quieres una terminal de desarrollo. Con `cyber` mantienes además las herramientas de seguridad de consola. Ejecuta el instalador dentro de la distribución Linux. La detección es automática, incluso con WSLg.
+
+```bash
+bash install.sh --profile standard --wsl --packages --dry-run
+```
+
+En Linux, `--wsl` fuerza el filtro aunque la detección automática no se active. El instalador guarda esa elección para futuras actualizaciones. Para dejar de forzarlo, vuelve a instalar el perfil sin la opción. La detección automática seguirá activa.
+
+- `standard --wsl` y `cyber --wsl` omiten Kitty, XTerm, Flameshot, las fuentes de emoji, `xclip`, LibreOffice y sus paquetes de idioma o ayuda. También omiten `suckless-tools` en APT y `dmenu` en Arch y Fedora.
+- `cyber --wsl` omite además Chromium, Tor Browser Launcher y Wireshark. Los tres perfiles conservan las herramientas de consola que les corresponden.
 - Se omiten `~/.Xdefaults`, la configuración de Kitty y la descarga de FiraCode Nerd Font. En Windows Terminal, instala y selecciona la fuente en Windows.
-- En `server` y WSL se usa `--no-install-recommends`. APT aún puede resolver dependencias obligatorias. Cambiar el perfil no desinstala paquetes ni borra configuraciones anteriores.
+- En APT, `server` y WSL usan `--no-install-recommends`. APT aún puede resolver dependencias obligatorias. Cambiar el perfil no desinstala paquetes ni borra configuraciones anteriores.
 
-### Otras familias
-
-[Arch](packages/arch), [Fedora](packages/fedora) y [Homebrew](packages/brew) conservan los perfiles anteriores (`minimal`, `desktop`, `developer`, `cybersecurity`, `server`, `full` y `custom`). La opción explícita `--wsl` se limita a APT.
+### Distribuciones y gestores
 
 | Detección | Gestor preferido | Alternativa si falta |
 | --- | --- | --- |
@@ -87,17 +107,20 @@ Para otras distribuciones se consulta `ID_LIKE` y se intenta identificar la fami
 
 En macOS, [actualiza primero el sistema](https://support.apple.com/en-us/108382) y confirma el paso con `--system-updated`. En sistemas sin gestor compatible también debes confirmar la actualización manual. Esta opción no salta la actualización automática cuando hay un gestor Linux reconocido.
 
+En macOS usa `server` para prescindir de las aplicaciones gráficas. Homebrew instala las fórmulas y los casks por separado. `standard` incorpora Kitty y LibreOffice. `cyber` añade Tor Browser y Wireshark. El [cask de Chromium](https://formulae.brew.sh/cask/chromium) está deshabilitado. El catálogo de macOS no incluye Docker ni XTerm.
+
 ### Opciones del instalador
 
 - `--shell bash|zsh|both` elige los perfiles de inicio. Por defecto se incluyen ambos. Solo `--login-shell bash` o `--login-shell zsh` cambia la shell de inicio de tu cuenta con `chsh`. Este cambio queda fuera del respaldo.
-- `--mode copy` copia archivos. Con `--mode link` los cambios en el repositorio se reflejan directamente en tu cuenta. Conserva el repositorio en una ruta estable y de confianza.
+- `--mode copy` es el valor predeterminado. Con `--mode link` las entradas de inicio y las preferencias de aplicaciones apuntan al repositorio. Editarlas modifica los originales. Los módulos de `/opt` y los archivos de root se copian en ambos modos.
 - `--prompt classic|starship` funciona con ambas shells. También puedes elegir `arch` o `generic` para Bash y `p10k` para Zsh al seleccionar una sola shell.
 - `--packages` instala los paquetes del perfil después de la actualización general del sistema. El gestor conserva sus confirmaciones.
-- `--extras` busca las versiones externas más recientes. Se activa con `cyber --packages` en APT, con `full --packages` en los demás gestores y al actualizar una instalación con extras activos. Usa `--no-extras` para omitir la descarga.
+- `--bash-tools`, `--help-files` y `--root-config` permiten seleccionar [utilidades, ayudas y configuración de root](#utilidades-y-configuración-de-root) por separado.
+- `--extras` busca las versiones externas más recientes. Se activa con `cyber --packages` en cualquier familia y al actualizar una instalación con extras activos. Usa `--no-extras` para omitir la descarga.
 - `--pip2` incluye el último wheel de pip compatible con Python 2.7. Implica `--extras` y requiere un intérprete `python2.7` para funcionar.
 - `--help` muestra las opciones. La primera instalación puede solicitar `sudo` para crear el directorio privado en `/opt`.
 
-Para revisar los perfiles APT sin instalar nada, compara estas simulaciones.
+Para revisar los perfiles en Linux sin instalar nada, compara estas simulaciones.
 
 ```bash
 bash install.sh --profile standard --packages --dry-run
@@ -105,28 +128,34 @@ bash install.sh --profile server --packages --dry-run
 bash install.sh --profile cyber --wsl --packages --dry-run
 ```
 
-Si ya tenías un perfil antiguo de APT, comprueba `bash install.sh --update --packages --dry-run`. El instalador muestra la conversión antes de aplicar. `full` y `cybersecurity` pasan a `cyber`, `server` conserva su nombre y el resto pasa a `standard`, salvo `custom` con seguridad, que pasa a `cyber`. APT omite paquetes sin candidato y avisa cuáles faltan.
+Si ya tenías un perfil antiguo, comprueba `bash install.sh --update --packages --dry-run`. El instalador muestra la conversión antes de aplicar. `full` y `cybersecurity` pasan a `cyber`, `server` conserva su nombre y el resto pasa a `standard`, salvo `custom` con seguridad, que pasa a `cyber`. APT, DNF y Yum avisan de los paquetes sin candidato y los omiten.
+
+### Node.js y pnpm con fnm
+
+En los tres perfiles, `--packages` descarga [fnm](https://github.com/Schniz/fnm/releases/latest), instala la última versión LTS de Node.js y usa el npm que viene con ella para instalar `pnpm@latest` globalmente **para esa versión de Node**, sin `sudo`. Los catálogos ya no solicitan `node`, `nodejs` ni `npm`. Se conservan las instalaciones anteriores del sistema.
+
+En una instalación nueva con `--packages`, `standard` y `server` descargan solo fnm como extra. `cyber` activa los extras completos. También puedes usar `--extras` sin `--packages` o excluir estas descargas con `--no-extras`. Si falta pnpm, consulta [Node y pnpm con fnm](Errores.md#node-y-pnpm-con-fnm).
+
+Al actualizar una instalación con fnm gestionado por dotfiles, se vuelve a buscar la última LTS, se instala pnpm y se marca esa LTS como predeterminada en fnm. Si prefieres conservar tu versión predeterminada, usa `--no-extras` al actualizar. La desinstalación de dotfiles conserva las versiones de Node y sus paquetes globales.
 
 ### Herramientas externas y versiones
 
-El instalador mantiene los paquetes de los repositorios ya configurados de cada sistema. Para herramientas independientes, [extras.py](scripts/extras.py) consulta las publicaciones oficiales al aplicar la instalación o actualizar. Necesita Python 3.8 o posterior, conexión HTTPS y una arquitectura x86_64 o ARM64. Puedes instalar los extras sin ejecutar el gestor del sistema.
+El instalador utiliza los repositorios ya configurados en el sistema. Para herramientas independientes, [extras.py](scripts/extras.py) consulta las publicaciones de cada proyecto al aplicar la instalación o actualizar. Los extras completos requieren Python 3.8 o posterior, conexión HTTPS y una arquitectura x86_64 o ARM64. Si usas `--extras` sin `--packages`, se omite la instalación del catálogo y se mantiene la actualización previa del sistema.
 
-```bash
-bash install.sh --profile cyber --extras --dry-run
-bash install.sh --profile cyber --extras --apply
-bash install.sh --update --extras --apply
-```
+Para revisar una instalación nueva usa `bash install.sh --profile standard --extras --dry-run`. Para añadir los extras a un perfil ya instalado usa `bash install.sh --update --extras --dry-run`. En ambos casos sustituye `--dry-run` por `--apply` después de revisar el plan.
 
 | Componente | Selección con extras | Procedencia |
 | --- | --- | --- |
 | fzf y Starship | Todos los perfiles | Últimas versiones estables de [fzf](https://github.com/junegunn/fzf/releases/latest) y [Starship](https://github.com/starship/starship/releases/latest). |
+| bash-tools | Con extras completos o `--bash-tools` | Selección de utilidades de [bash-tools](https://github.com/marcvspt/bash-tools) de una misma revisión. |
 | Powerlevel10k | Zsh | Última publicación de [Powerlevel10k](https://github.com/romkatv/powerlevel10k/releases/latest). |
 | Plugins sudo y git | Zsh | Misma revisión actual de [Oh My Zsh](https://github.com/ohmyzsh/ohmyzsh), incluida su biblioteca Git. |
-| fnm y NvChad | Desarrollo | Último [fnm](https://github.com/Schniz/fnm/releases/latest) y revisión actual de [NvChad Starter](https://github.com/NvChad/starter). Se conserva una configuración existente de Neovim. |
+| fnm | Todos los perfiles con `--packages` o `--extras` | Última publicación de [fnm](https://github.com/Schniz/fnm/releases/latest). |
+| NvChad | Todos los perfiles con extras completos | Revisión actual de [NvChad Starter](https://github.com/NvChad/starter). Se conserva una configuración existente de Neovim. |
 | FiraCode Nerd Font | Escritorio fuera de WSL | Última publicación de [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/releases/latest). |
 | pip2 | Solo con `--pip2` o si se activó antes | Última distribución estable universal de [pip en PyPI](https://pypi.org/project/pip/) compatible con Python 2. La herramienta se aísla de pip3. |
 
-Los binarios y las fuentes se comprueban con SHA-256 publicado por el proveedor. Para los proyectos de código fuente se registra la etiqueta o revisión elegida. Las descargas se preparan antes de activar la nueva versión. Consulta `/opt/dotfiles/$UID/current/versions.json` para ver las versiones exactas. No se consulta la red en cada inicio de la terminal. El primer inicio de Neovim o del tema puede requerir descargas propias.
+El descargador comprueba el SHA-256 publicado para los binarios de GitHub, las fuentes y el paquete de pip2. Para los proyectos de código fuente registra la etiqueta o revisión. El manifiesto de los extras completos está en `/opt/dotfiles/$UID/current/versions.json`. Si instalaste solo fnm, comprueba `fnm --version`. Node.js y pnpm se gestionan por separado. El primer inicio de Neovim o del tema puede requerir descargas propias.
 
 Los respaldos guardan enlaces a versiones en `/opt/dotfiles/$UID/releases/`. Consérvalas para poder restaurar los enlaces. En WSL configura la tipografía de la terminal de Windows desde el equipo anfitrión.
 
@@ -143,21 +172,49 @@ Los scripts siempre se copian a ese directorio, incluso en modo `link`. Las pref
 | [Nano](home/nanorc) y [Vim](home/vimrc) | `~/.nanorc` y `~/.vimrc` |
 | [htop](config/htop/htoprc) y [Starship](config/starship.toml) | `~/.config/htop/htoprc` y `~/.config/starship.toml` |
 | [Powerlevel10k](home/p10k.zsh) | `~/.p10k.zsh` al seleccionar Zsh |
-| [XTerm](home/Xdefaults) y [Kitty](config/kitty) | `~/.Xdefaults` y `~/.config/kitty/` en perfiles de escritorio. Conserva `kitty.conf` y `color.ini` juntos. |
+| [XTerm](home/Xdefaults) y [Kitty](config/kitty) | `~/.Xdefaults` solo en Linux y `~/.config/kitty/` en Linux y macOS. Requieren un perfil con escritorio. Conserva `kitty.conf` y `color.ini` juntos. |
 
-Para personalizar el entorno, copia [settings.example](config/dotfiles/settings.example) como `~/.config/dotfiles/settings.conf` y edita los valores sin comillas. Puedes activar o desactivar los alias compartidos, fzf, fnm y el complemento de Git. `EDITOR` y `TERMINAL` son variables de entorno. `THEME` exporta `DOTFILES_THEME` para herramientas que lean esa variable.
-
-Se prioriza fzf de los extras, seguido de la integración personal y la del sistema. Para conectarte a Wi-Fi utiliza `wifi_connect "nombre de la red"`. NetworkManager solicitará la contraseña si hace falta.
-
-El actualizador se copia en `/opt/dotfiles/$UID/bin/sys-update.sh`. Las ayudas originales de `/opt/help/` permanecen bajo administración manual.
-
-Crea la copia solo si todavía no existe.
+Para personalizar el entorno, copia [settings.example](config/dotfiles/settings.example) solo si todavía no tienes `settings.conf`.
 
 ```bash
 cp -i ~/.config/dotfiles/settings.example ~/.config/dotfiles/settings.conf
 ```
 
+Edita `~/.config/dotfiles/settings.conf` sin comillas y abre una terminal nueva. Puedes activar o desactivar los alias compartidos, la integración de fzf y fnm y el complemento de Git. Ajusta `EDITOR` y `TERMINAL` a las aplicaciones instaladas. `THEME` exporta `DOTFILES_THEME` para herramientas que lean esa variable.
+
+Las shells buscan la integración de fzf primero en los extras, después en tu cuenta y por último en el sistema. Para conectarte a Wi-Fi con NetworkManager utiliza `wifi_connect "nombre de la red"`. Si falta `nmcli`, consulta [Shell y PATH](Errores.md#shell-y-path).
+
 Los complementos de sugerencias y resaltado de Zsh se buscan en las rutas de la distribución. Si faltan los plugins de Oh My Zsh de los extras, se conservan las rutas antiguas `/opt/zsh-sudo/` y `/opt/zsh-git/`.
+
+### Utilidades y configuración de root
+
+Estas opciones son independientes. Para añadir las tres a una instalación existente, revisa primero el plan. En una instalación nueva sustituye `--update` por el perfil deseado, por ejemplo `--profile standard --packages`. Si solo necesitas las herramientas personales, usa `--bash-tools` sin las otras dos opciones.
+
+```bash
+bash install.sh --update --bash-tools --help-files --root-config --dry-run
+bash install.sh --update --bash-tools --help-files --root-config --apply
+```
+
+| Opción | Resultado |
+| --- | --- |
+| `--bash-tools` | Descarga `colors.sh`, `docker-purge.sh` y `proc-mon.sh` en una versión privada y añade `/opt/dotfiles/$UID/tools/bin` al PATH. No ejecuta las herramientas ni modifica Docker. |
+| `--help-files` | Copia `createcert` y `pscredential` en `/opt/help/` como texto de lectura compartida, sin permiso de ejecución. Las funciones `create_cert` y `ps_credential` leen esos archivos. |
+| `--root-config` | Instala un [perfil independiente](opt/dotfiles/root.sh) y alias en `/opt/dotfiles/0/`. Reemplaza los archivos de inicio de Bash o Zsh seleccionados para root y copia las preferencias de Nano, Vim, htop y Starship. Con escritorio incluye Kitty y, en Linux, XTerm. |
+
+Las utilidades se actualizan junto con los dotfiles. Para omitir su descarga en una actualización, quita `--bash-tools` y añade `--no-extras`. Puedes consultar la revisión en `/opt/dotfiles/$UID/tools/versions.json`. Los escáneres y la ayuda de persistencia quedan fuera de esta instalación.
+
+**Antes de aplicar cambios a root**, revisa los archivos del repositorio y mantén abierta otra sesión de administración. Las dos opciones de sistema requieren `sudo` y `/usr/bin/python3` 3.8 o superior. Debes indicarlas cada vez que desees actualizar esas copias. Root usa un prompt clásico, conserva su shell de inicio y no comparte enlaces, complementos, historiales ni datos de Neovim con tu usuario.
+
+#### Restaurar archivos del sistema
+
+Cuando cambian las ayudas compartidas o los archivos de root, el instalador muestra el ID de un respaldo privado en `/opt/dotfiles/0/backups/`. Guárdalo. Para deshacer esa operación, sustituye `ID` por los 16 caracteres del respaldo. La simulación muestra el identificador solicitado. El instalador comprueba el contenido del respaldo al aplicar con `sudo`.
+
+```bash
+bash install.sh --restore-system ID --dry-run
+bash install.sh --restore-system ID --apply
+```
+
+Esta operación se ejecuta por separado. Para recuperar tu cuenta y las utilidades de bash-tools, usa los [respaldos personales](#respaldos-y-mantenimiento). Si faltan permisos o el destino es un enlace, consulta [Ayudas compartidas y perfil de root](Errores.md#ayudas-compartidas-y-perfil-de-root).
 
 ### Cambiar prompt
 
@@ -166,7 +223,7 @@ Bash intenta iniciar Starship y conserva el prompt clásico de Debian/Ubuntu com
 | Comando | Efecto |
 | --- | --- |
 | `dotprompt classic` | Prueba el prompt nativo en Bash o Zsh. |
-| `dotprompt starship` | Prueba Starship en ambas shells. |
+| `dotprompt starship` | Prueba Starship en la shell actual, sea Bash o Zsh. |
 | `dotprompt arch` o `dotprompt generic` | Prueba un estilo de Bash. |
 | `dotprompt p10k` | Prueba Powerlevel10k en Zsh. |
 | `dotprompt classic --save` | Guarda el estilo para las próximas sesiones de la shell actual. |
@@ -177,11 +234,13 @@ Ambas shells comparten [config/starship.toml](config/starship.toml). Personaliza
 
 ### Fuentes
 
-[Kitty](config/kitty/kitty.conf) usa `FiraCode Nerd Font Mono`. En Linux el instalador enlaza la familia en `~/.local/share/fonts/DotfilesFiraCode` y actualiza la caché si existe `fc-cache`. En macOS utiliza `~/Library/Fonts/DotfilesFiraCode`. Para instalación manual consulta [Nerd Fonts](https://www.nerdfonts.com/font-downloads) y [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji).
+[Kitty](config/kitty/kitty.conf) usa `FiraCode Nerd Font Mono`. La descarga automática requiere un perfil con escritorio y los extras completos. Por ejemplo, usa `--profile standard --packages --extras`. En Linux el instalador enlaza la familia en `~/.local/share/fonts/DotfilesFiraCode` y actualiza la caché si existe `fc-cache`. En macOS utiliza `~/Library/Fonts/DotfilesFiraCode`. En WSL sigue los [pasos de Windows Terminal](windows-terminal.md#dotfiles-y-tipografía). Para instalación manual consulta [Nerd Fonts](https://www.nerdfonts.com/font-downloads) y [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji).
 
 <a id="respaldos-y-mantenimiento"></a>
 
 ## 💾 Respaldos y mantenimiento
+
+Estos comandos actúan sobre tu cuenta. Las ayudas compartidas y root tienen [su propia restauración](#restaurar-archivos-del-sistema). Para diagnosticar interrupciones consulta [Bloqueos y recuperación](Errores.md#bloqueos-y-recuperación).
 
 ```bash
 bash install.sh --status
@@ -194,10 +253,10 @@ bash install.sh --uninstall --dry-run
 
 En una terminal nueva también puedes usar `dotfiles doctor`, `dotfiles status` o `dotfiles update --apply` si conservas el repositorio en la misma ubicación. El diagnóstico informa de herramientas ausentes. El estado devuelve 1 si detecta diferencias en los archivos seleccionados.
 
-- `--update` vuelve a aplicar la selección desde la copia local. Actualiza el repositorio por separado.
+- `--update` vuelve a aplicar la selección desde la copia local y renueva los extras activos. Actualiza el repositorio por separado. Añade `--packages` si quieres volver a solicitar los paquetes del perfil. Para cambiar de perfil, ejecuta una instalación con `--profile` en lugar de `--update`.
 - `--backup` guarda una copia manual. Cada operación que cambia los archivos personales crea un respaldo en `~/.local/state/dotfiles/backups/`. Los enlaces se guardan como enlaces. Los errores durante la escritura se registran en `~/.local/state/dotfiles/errors.log`.
 - `--restore` usa el último respaldo completo. Para elegir uno anterior, pasa el nombre de su carpeta como ID. Revisa la simulación y repite con `--apply`. La restauración también genera un respaldo.
-- `--uninstall` recupera los originales y retira los archivos que creó el instalador. Se conservan los paquetes, los respaldos, las preferencias personales creadas aparte y los directorios. Las operaciones de paquetes se realizan por separado y carecen de reversión automática.
+- `--uninstall` recupera los originales y retira los archivos personales registrados como nuevos. Se conservan los paquetes, los respaldos, las versiones descargadas, los directorios y las preferencias creadas aparte. Tampoco revierte alternativas, grupos ni la shell de inicio.
 - Si una operación se interrumpe, revisa el último respaldo y el registro. Antes de retirar un bloqueo en `~/.local/state/dotfiles/lock`, confirma que el instalador terminó.
 
 <a id="actualización-del-sistema"></a>
@@ -222,7 +281,7 @@ Sin argumentos también muestra el plan. Tras revisarlo, usa `sudo bash opt/bin/
 
 En Linux se ejecuta `updatedb` al final si existe. La simulación enumera comandos, sin resolver transacciones. Al aplicar, algunos pasos pueden retirar paquetes o versiones almacenadas. Los respaldos de dotfiles no revierten esas operaciones.
 
-Ambos scripts usan la paleta de [bash-tools](https://github.com/marcvspt/bash-tools/blob/master/colors.sh). Para ocultar los colores usa `NO_COLOR=1 bash install.sh --doctor`. La salida redirigida conserva los símbolos en texto plano.
+Ambos scripts usan la paleta de `colors.sh` de [bash-tools](https://github.com/marcvspt/bash-tools). Para ocultar los colores usa `NO_COLOR=1 bash install.sh --doctor`. La salida redirigida conserva los símbolos en texto plano.
 
 <a id="instalaciones-manuales"></a>
 
@@ -236,17 +295,17 @@ LibreWolf, Brave y Visual Studio Code se consultan en los manuales de cada plata
 | --- | --- | --- | --- |
 | Kali, Debian y derivadas (.deb) | [Debian](https://librewolf.net/installation/debian/) | [Linux](https://brave.com/linux/) | [Debian y Ubuntu](https://code.visualstudio.com/docs/setup/linux#_debian-and-ubuntu-based-distributions) |
 | Fedora y familia RPM | [Fedora y RHEL](https://librewolf.net/installation/rhel/) | [Linux](https://brave.com/linux/) | [Fedora y RHEL](https://code.visualstudio.com/docs/setup/linux) |
-| Arch y derivadas | [Arch](https://librewolf.net/installation/arch/) | [AUR comunitario](https://aur.archlinux.org/packages/brave-bin) | [Guía para Arch](https://code.visualstudio.com/docs/setup/linux#_arch-linux-aur-package) |
+| Arch y derivadas | [Arch](https://librewolf.net/installation/arch/) | [Brave para Linux, sección Arch](https://brave.com/linux/) | [Guía para Arch](https://code.visualstudio.com/docs/setup/linux#_arch-linux-aur-package) |
 | macOS (Darwin) | [macOS](https://librewolf.net/installation/macos/) | [Descarga oficial](https://brave.com/download/) | [macOS](https://code.visualstudio.com/docs/setup/mac) |
 | Otras distribuciones | [Índice de LibreWolf](https://librewolf.net/installation/) | [Guía de Brave](https://brave.com/linux/) | [Guía de VS Code](https://code.visualstudio.com/docs/setup/linux) |
 
-Las [bash-tools](https://github.com/marcvspt/bash-tools) se administran por separado en `/opt/bin`. Las shells incorporan esa ruta si existe. También puedes consultar la [colección de fondos de pantalla](https://github.com/marcvspt/Wallpapers.git).
+Las instalaciones anteriores en `/opt/bin` se conservan. Para las utilidades gestionadas por dotfiles consulta [bash-tools](#utilidades-y-configuración-de-root). La [colección de fondos de pantalla](https://github.com/marcvspt/Wallpapers) es opcional y se gestiona por separado.
 
 <a id="preferencias-del-sistema"></a>
 
 ## ⚙️ Preferencias del sistema
 
-En APT, XTerm y Kitty se configuran automáticamente con `standard` o `cyber` fuera de WSL. El instalador copia o enlaza `~/.Xdefaults`, `kitty.conf` y `color.ini` aunque omitas `--packages`. Para instalar también las aplicaciones del catálogo, incluye `--packages`.
+En Linux, XTerm y Kitty se configuran automáticamente con `standard` o `cyber` fuera de WSL. El instalador copia o enlaza `~/.Xdefaults`, `kitty.conf` y `color.ini` aunque omitas `--packages`. Para instalar también las aplicaciones del catálogo, incluye `--packages`. **Kitty abre Zsh** incluso si eliges `--shell bash`. Comprueba [la configuración de Kitty](kitty.md#comprobar-la-configuración) antes de abrirla.
 
 Las siguientes opciones se eligen en el asistente o en la línea de comandos. Se aplican solo durante la instalación. El instalador no las repite con `--update` ni las revierte con `--uninstall`.
 
@@ -283,7 +342,7 @@ Puedes solicitar `docker`, `tcpdump`, `wireshark` y `www-data` separados por com
 - [RevEye Reverse Image Search](https://squobble.com/)
 - [HackTools](https://github.com/LasCC/HackTools)
 - [Privacy Badger](https://privacybadger.org/)
-- [uBlock Origin/Lite](https://ublockorigin.com/)
+- [uBlock Origin](https://github.com/gorhill/uBlock) y [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home)
 - [JSON Viewer](https://github.com/pd4d10/json-viewer)
 - [File Icon for GitHub, GitLab and Bitbucket](https://github.com/homerchen19/github-file-icons)
 - [Dark Reader](https://github.com/darkreader/darkreader)
@@ -385,7 +444,7 @@ Cada entrada se aplica a los nombres indicados. Para resolver automáticamente t
 
 ## 🤝 Mantenimiento del proyecto
 
-Consulta la [guía de contribución](CONTRIBUTING.md), las [instrucciones para agentes](AGENTS.md) y el [historial de cambios](CHANGELOG.md).
+Consulta la [guía de contribución](CONTRIBUTING.md) y las [instrucciones para agentes](AGENTS.md).
 
 <a id="licencia"></a>
 

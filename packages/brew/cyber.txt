@@ -1,0 +1,4 @@
+gnupg
+openssl@3
+openvpn
+shellcheck

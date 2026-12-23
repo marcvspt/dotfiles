@@ -12,33 +12,35 @@ die() { message error "$*" >&2; exit 1; }
 usage() {
     message info 'Dotfiles | Instalación y mantenimiento'
     cat <<'HELP'
-APT: bash install.sh [--profile standard|server|cyber] [--wsl]
-Otros gestores: bash install.sh [--profile minimal|desktop|developer|cybersecurity|server|full|custom]
-  [--components developer,desktop] (solo custom)
+bash install.sh [--profile standard|server|cyber] [--wsl]
   [--shell bash|zsh|both] [--mode copy|link]
   [--prompt classic|starship|arch|generic|p10k] [--packages] [--dry-run|--apply]
   [--extras|--no-extras] [--pip2] [--login-shell bash|zsh]
+  [--bash-tools] [--help-files] [--root-config]
   [--default-browser librewolf] [--default-vi nvim] [--groups docker,tcpdump,wireshark,www-data]
   [--system-updated (solo macOS y gestores desconocidos)]
   [--backup|--restore [ID]|--uninstall|--update|--status|--doctor]
+bash install.sh --restore-system ID [--dry-run|--apply]
 Sin --apply solo muestra el plan. --update usa la copia local del repositorio.
+--wsl omite las aplicaciones gráficas en Linux. En macOS usa --profile server.
 HELP
 }
 action=install
 detect_system
 choose_manager
-default_profile=minimal
-if [[ $family == apt ]]; then default_profile=standard; fi
+default_profile=standard
 profile=$default_profile
 force_wsl=0
 saved_wsl=''
-components=''
 shells=both
 mode=copy
 prompt=''
 apply=0
 packages_requested=0
 extras=auto
+tools=0
+help_files=0
+root_config=0
 legacy=0
 system_updated=0
 login_shell=''
@@ -59,6 +61,14 @@ while (( $# )); do
         --wsl) force_wsl=1 ;;
         --extras) extras=1 ;;
         --no-extras) extras=0 ;;
+        --bash-tools) tools=1 ;;
+        --help-files) help_files=1 ;;
+        --root-config) root_config=1 ;;
+        --restore-system)
+            [[ $action == install && ${2:-} =~ ^[0-9a-f]{16}$ ]] || die 'Usa --restore-system ID'
+            action=restore-system
+            snapshot=$2
+            shift ;;
         --pip2) legacy=1 ;;
         --system-updated) system_updated=1 ;;
         --default-browser|--default-vi|--groups)
@@ -73,11 +83,10 @@ while (( $# )); do
             [[ ${2:-} == bash || ${2:-} == zsh ]] || die 'Elige bash o zsh para iniciar sesión'
             login_shell=$2
             shift ;;
-        --profile|--components|--shell|--mode|--prompt)
+        --profile|--shell|--mode|--prompt)
             [[ $# -gt 1 && $2 != --* ]] || die "Falta valor para $1"
             case $1 in
                 --profile) profile=$2 ;;
-                --components) components=$2 ;;
                 --shell) shells=$2 ;;
                 --mode) mode=$2 ;;
                 --prompt) prompt=$2 ;;
@@ -99,17 +108,21 @@ if (( interactive )); then
     usage
     read -rp "Perfil [$default_profile]: " profile
     profile=${profile:-$default_profile}
-    if [[ $family == apt ]]; then
-        if (( !wsl )); then
-            read -rp '¿Forzar el modo WSL sin interfaz gráfica? [s/N] ' answer
-            if [[ $answer == s ]]; then force_wsl=1; fi
-        fi
-    elif [[ $profile == custom ]]; then read -rp 'Componentes separados por comas: ' components; fi
+    if [[ $distro != darwin && $wsl == 0 ]]; then
+        read -rp '¿Forzar el modo WSL sin interfaz gráfica? [s/N] ' answer
+        if [[ $answer == s ]]; then force_wsl=1; fi
+    fi
     read -rp 'Shell [both]: ' shells
     shells=${shells:-both}
     read -rp 'Prompt [predeterminado]: ' prompt
     read -rp '¿Incluir paquetes? [s/N] ' answer
     if [[ $answer == s ]]; then packages_requested=1; fi
+    read -rp '¿Incluir utilidades de bash-tools? [s/N] ' answer
+    if [[ $answer == s ]]; then tools=1; fi
+    read -rp '¿Instalar las ayudas compartidas en /opt/help? [s/N] ' answer
+    if [[ $answer == s ]]; then help_files=1; fi
+    read -rp '¿Configurar también root con copias independientes? [s/N] ' answer
+    if [[ $answer == s ]]; then root_config=1; fi
     read -rp 'Shell de inicio (bash/zsh, vacío conserva la actual): ' login_shell
     read -rp '¿Personalizar alternativas o grupos? [s/N] ' answer
     if [[ $answer == s ]]; then
@@ -122,6 +135,16 @@ if (( interactive )); then
     if [[ $answer == s ]]; then apply=1; fi
 fi
 if (( apply && EUID == 0 )); then die 'Ejecuta como usuario normal'; fi
+source "$repo/scripts/system.sh"
+if [[ $action == restore-system ]]; then
+    [[ $explicit == 0 && $packages_requested == 0 && $tools == 0 && $help_files == 0 && $root_config == 0 && $extras == auto && $legacy == 0 && $force_wsl == 0 && $system_updated == 0 && -z $browser_choice$vi_choice$account_groups$login_shell ]] || die 'Restaura el sistema por separado'
+    manage_system
+    exit
+fi
+if (( tools || root_config || help_files )); then
+    [[ $action == install || $action == update ]] || die 'Estas opciones requieren instalar o actualizar'
+fi
+if (( tools )) && [[ $extras == 0 ]]; then die 'No combines --bash-tools con --no-extras'; fi
 for entry in selection repository latest errors.log backups base; do
     [[ ! -L $state/$entry ]] || die "Enlace inesperado en el estado: $entry"
 done
@@ -129,17 +152,16 @@ if [[ $action != install && $explicit == 1 ]]; then die 'Para cambiar la selecci
 if [[ $action != install && $action != update && $packages_requested == 1 ]]; then die 'Paquetes solo al instalar o actualizar'; fi
 if [[ $action != install && -f $state/selection ]]; then
     IFS=':' read -r profile components shells mode prompt saved_wsl < "$state/selection"
-    if [[ $family == apt && -z $saved_wsl ]]; then
+    if [[ -z $saved_wsl ]]; then
         old_profile=$profile
         case $profile in
             full|cybersecurity) profile=cyber ;;
             minimal|desktop|developer) profile=standard ;;
             custom)
                 profile=standard
-                if [[ ,$components, == *,cybersecurity,* ]]; then profile=cyber; fi
-                components='' ;;
+                if [[ ,$components, == *,cybersecurity,* ]]; then profile=cyber; fi ;;
         esac
-        message warn "Selección APT anterior: $old_profile → $profile. Revisa el plan antes de aplicar."
+        message warn "Selección anterior: $old_profile → $profile. Revisa el plan antes de aplicar."
     fi
 elif [[ $action == update || $action == uninstall ]]; then
     die 'No hay instalación registrada'
@@ -159,32 +181,22 @@ case $prompt in
 esac
 if [[ $saved_wsl == 1 ]]; then force_wsl=1; fi
 if (( force_wsl )); then
-    [[ $family == apt ]] || die '--wsl solo está disponible en APT'
+    [[ $distro != darwin ]] || die '--wsl solo está disponible en Linux'
     wsl=1
 fi
 source "$repo/scripts/opt.sh"
 validate_opt
+if [[ $extras != 0 && -L $opt_dir/tools && -d $state/base ]]; then tools=1; fi
 fnm_only=0
 if [[ $extras == auto ]]; then
     extras=0
-    if [[ ( $profile == full || $profile == cyber ) && $packages_requested == 1 ]] || [[ -L $opt_dir/current ]] || (( legacy )); then extras=1; fi
-    if [[ $family == apt && $extras == 0 && ( $packages_requested == 1 || -L $opt_dir/bin/fnm ) ]]; then fnm_only=1; fi
+    if [[ $profile == cyber && $packages_requested == 1 ]] || [[ -L $opt_dir/current ]] || (( legacy )); then extras=1; fi
+    if [[ $family != unknown && $extras == 0 && ( $packages_requested == 1 || -L $opt_dir/bin/fnm ) ]]; then fnm_only=1; fi
 fi
 if [[ -x $opt_dir/current/bin/pip2 ]]; then legacy=1; fi
+if (( extras )); then tools=1; fi
 if (( legacy && !extras )) && [[ ! -L $opt_dir/current ]]; then die 'Usa --pip2 con extras'; fi
-if [[ $profile != custom && -n $components ]]; then die 'Usa --profile custom'; fi
-if [[ $family != apt ]]; then
-    case $profile in
-        full) groups='desktop developer cybersecurity server' ;;
-        minimal|desktop|developer|cybersecurity|server) groups=$profile ;;
-        custom)
-            [[ $components =~ ^(desktop|developer|cybersecurity|server)(,(desktop|developer|cybersecurity|server))*$ ]] || die 'Componentes inválidos'
-            groups=${components//,/ } ;;
-        *) die 'Perfil inválido' ;;
-    esac
-fi
 if (( wsl )); then
-    if [[ $family != apt ]]; then groups=${groups//desktop/}; fi
     message warn 'WSL: se omiten los componentes gráficos.'
 fi
 message info "$distro | $profile | $shells | $mode"
@@ -194,10 +206,15 @@ source "$repo/scripts/files.sh"
 source "$repo/scripts/preferences.sh"
 select_packages
 validate_preferences
+if (( apply )) && [[ -n ${DOTFILES_STAGE:-} && ( $action == install || $action == update ) ]] &&
+    (( root_config || help_files || tools )); then
+    die 'Descargas y operaciones de sistema bloqueadas en pruebas'
+fi
 if [[ $action == install || $action == update ]]; then
     before_install
 fi
 manage_files
+if (( root_config || help_files )); then manage_system; fi
 apply_preferences
 if [[ -n $login_shell ]]; then
     message step "Shell de inicio para la cuenta actual: $login_shell"

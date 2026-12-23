@@ -10,7 +10,6 @@ setup() {
 }
 @test "la base de cada familia incluye las dependencias de los alias y el prompt" {
     for distro in debian kali arch fedora darwin; do
-        groups=minimal
         profile=server
         select_packages
         for pkg in bat lsd fzf neovim starship zsh zsh-autosuggestions zsh-syntax-highlighting; do
@@ -58,6 +57,71 @@ setup() {
         profile=cyber
         select_packages
         [[ " ${packages[*]} " == *' shellcheck '* && " ${packages[*]} " != *' chromium '* ]]
+    done
+}
+@test "Debian y Kali comparten cyber y reservan Node para fnm" {
+    for distro in debian kali; do
+        for profile in standard server cyber; do
+            for wsl in 0 1; do
+                select_packages
+                list=" ${packages[*]} "
+                [[ $list != *' nodejs '* && $list != *' npm '* ]]
+                if [[ $profile == cyber ]]; then
+                    [[ $list == *' rlwrap '* && $list == *' tcpdump '* ]]
+                fi
+                for pkg in chromium torbrowser-launcher wireshark; do
+                    if [[ $profile == cyber && $wsl == 0 ]]; then
+                        [[ $list == *" $pkg "* ]]
+                    else
+                        [[ $list != *" $pkg "* ]]
+                    fi
+                done
+            done
+        done
+    done
+}
+@test "Arch y Fedora conservan la consola sin escritorio y delegan Node en fnm" {
+    for distro in arch fedora; do
+        profile=server
+        wsl=0
+        select_packages
+        base="${packages[*]}"
+        [[ $base == *docker-compose* && $base == *alsa-utils* && $base != *kitty* ]]
+        profile=standard
+        wsl=1
+        select_packages
+        [ "${packages[*]}" = "$base" ]
+        profile=cyber
+        select_packages
+        [[ " ${packages[*]} " == *' openvpn '* && " ${packages[*]} " != *wireshark* ]]
+        wsl=0
+        select_packages
+        [[ " ${packages[*]} " == *' kitty '* && " ${packages[*]} " == *wireshark* ]]
+        [[ " ${packages[*]} " != *' nodejs '* && " ${packages[*]} " != *' npm '* ]]
+    done
+}
+@test "Homebrew separa las aplicaciones de las fórmulas y server omite los casks" {
+    distro=darwin
+    brew() { echo "$*"; }
+    apply=1
+    select_packages
+    run install_packages
+    [ "$status" -eq 0 ]
+    [[ $output == *'install --formula bash '* ]]
+    [[ $output == *'install --cask kitty libreoffice tor-browser wireshark-app'* ]]
+    [[ " ${formulae[*]} " != *' node '* && " ${formulae[*]} " != *' kitty '* ]]
+    profile=server
+    select_packages
+    run install_packages
+    [ "$status" -eq 0 ]
+    [[ $output != *--cask* && $output == *imagemagick* ]]
+}
+@test "Fedora omite paquetes ausentes con dnf y yum" {
+    sudo() { printf '%s\n' 'bash.x86_64 5 @system' 'ImageMagick.aarch64 7 updates' 'bash.x86_64 5 fedora'; }
+    for manager in dnf yum; do
+        packages=(bash absent ImageMagick)
+        available_rpm_packages
+        [ "${packages[*]}" = 'bash ImageMagick' ]
     done
 }
 @test "APT omite paquetes sin candidato y conserva los disponibles" {

@@ -49,6 +49,8 @@ En esa instancia, pulsa `Ctrl+Shift+F5` para crear dos columnas. Con el foco a l
 
 ## Comprobar la configuración
 
-Los [perfiles de escritorio](README.md#preferencias-del-sistema) instalan [kitty.conf](config/kitty/kitty.conf) y [color.ini](config/kitty/color.ini) juntos en `~/.config/kitty/` fuera de WSL. La configuración abre Zsh explícitamente, incluso si tu cuenta usa Bash. Comprueba con `command -v zsh` que exista antes de abrir Kitty.
+Los perfiles [standard y cyber](README.md#perfiles-comunes) colocan [kitty.conf](config/kitty/kitty.conf) y [color.ini](config/kitty/color.ini) juntos en `~/.config/kitty/` fuera de WSL. Añade `--packages` para instalar también Kitty. La [fuente FiraCode Nerd Font Mono](README.md#fuentes) se descarga con los extras completos.
+
+La configuración personal abre Zsh explícitamente, incluso si tu cuenta usa Bash. Comprueba con `command -v zsh` que exista antes de abrir Kitty. Si usas `--shell bash`, el instalador omite los paquetes de Zsh. Puedes elegir `--shell both` sin cambiar la shell de inicio de tu cuenta. La copia opcional para [root](README.md#utilidades-y-configuración-de-root) omite la línea `shell zsh`.
 
 Si los atajos locales no responden, pulsa `Ctrl+Shift+F6` en una ventana normal para consultar la configuración efectiva y revisa la ruta cargada. Si fallan los símbolos, consulta [Prompt y fuentes](Errores.md#prompt-y-fuentes).

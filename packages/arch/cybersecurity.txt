@@ -1,5 +1,0 @@
-openssl
-gnupg
-shellcheck
-openvpn
-ufw

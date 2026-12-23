@@ -1,4 +1,0 @@
-openssl@3
-gnupg
-shellcheck
-openvpn

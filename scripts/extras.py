@@ -63,6 +63,18 @@ def source(project, stable=False):
     return revision, f"https://codeload.github.com/{project}/zip/{revision}", None
 
 
+TOOLS = ("colors.sh", "docker-purge.sh", "proc-mon.sh")
+
+
+def resolve_tools():
+    project = "marcvspt/bash-tools"
+    revision = api(project, "commits/HEAD")["sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Revisión de bash-tools inválida")
+    return {name: (revision, f"https://raw.githubusercontent.com/{project}/{revision}/{name}", None)
+            for name in TOOLS}
+
+
 def resolve(zsh, desktop, developer, legacy, fnm_only=False):
     system = {"Linux": "linux", "Darwin": "darwin"}[platform.system()]
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
@@ -95,6 +107,11 @@ def put(path, data, executable=False):
 
 
 def unpack(root, name, data):
+    if name in TOOLS:
+        if not data or b"\0" in data:
+            raise ValueError("Script inválido: " + name)
+        put(root / "bin" / name, data, True)
+        return
     if name in ("fzf", "starship"):
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
             member = next(m for m in archive if m.isfile() and Path(m.name).name == name)
@@ -157,5 +174,6 @@ def stage(directory, specs):
 
 if __name__ == "__main__":
     directory = Path(sys.argv[1])
-    specs = resolve(*(flag == "1" for flag in sys.argv[2:]))
+    specs = resolve_tools() if sys.argv[2:] == ["--bash-tools"] else resolve(
+        *(flag == "1" for flag in sys.argv[2:]))
     print(stage(directory, specs))

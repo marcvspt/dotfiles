@@ -1,0 +1,8 @@
+dmenu
+flameshot
+google-noto-color-emoji-fonts
+kitty
+libreoffice
+libreoffice-langpack-es
+xclip
+xterm

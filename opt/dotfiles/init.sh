@@ -44,6 +44,7 @@ unset _df_item
 if [ "$_df_fzf" = true ]; then _df_first "$HOME/.fzf/bin"; fi
 if [ "$_df_fnm" = true ]; then _df_first "$HOME/.local/share/fnm"; fi
 _df_first "$_df_code_dir/bin"
+_df_first "$_df_code_dir/tools/bin"
 _df_first "$_df_code_dir/current/bin"
 if [ "$_df_fnm" = true ]; then
     if command -v fnm >/dev/null && _df_code=$(fnm env --shell "$_df_shell"); then

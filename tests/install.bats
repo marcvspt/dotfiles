@@ -10,6 +10,10 @@ setup() {
     run bash install.sh --profile standard --dry-run --packages
     [ "$status" -eq 0 ]
     [[ $output == *neovim* && $output == *tmux* ]]
+    [[ $output == *fnm*pnpm* ]]
+    run bash install.sh --profile standard --dry-run --packages --no-extras
+    [ "$status" -eq 0 ]
+    [[ $output != *pnpm* ]]
     [ ! -e "$HOME/.local" ]
     [ ! -e "$HOME/.bashrc" ]
 }
@@ -79,12 +83,20 @@ setup() {
     [ "$status" -eq 0 ]
     [[ $output == *--no-install-recommends* && $output != *xterm* ]]
 }
-@test "APT migra full guardado pero rechaza los perfiles retirados en instalaciones nuevas" {
+@test "convierte perfiles guardados y rechaza los retirados en instalaciones nuevas" {
     mkdir -p "$state"
     echo 'full::both:copy:' > "$state/selection"
     run bash install.sh --update --dry-run --packages
     [ "$status" -eq 0 ]
-    [[ $output == *cyber* && $output == *shellcheck* ]]
+    [[ $output == *cyber* && $output == *openvpn* ]]
+    echo 'custom:developer,cybersecurity:both:copy:' > "$state/selection"
+    run bash install.sh --update --dry-run --packages
+    [ "$status" -eq 0 ]
+    [[ $output == *'custom → cyber'* && $output == *pnpm* ]]
+    echo 'minimal::both:copy:' > "$state/selection"
+    run bash install.sh --update --dry-run --packages
+    [ "$status" -eq 0 ]
+    [[ $output == *'minimal → standard'* && $output != *openvpn* ]]
     run bash install.sh --profile full --dry-run
     [ "$status" -ne 0 ]
 }
@@ -92,7 +104,6 @@ setup() {
     source opt/bin/sys-update.sh
     source scripts/packages.sh
     repo=$PWD
-    groups=minimal
     profile=standard
     wsl=0
     shells=bash
