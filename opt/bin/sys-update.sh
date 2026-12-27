@@ -71,6 +71,22 @@ update_step() {
     if (( apply )); then "$@"; fi
 }
 
+# El instalador activa este modo localmente. El actualizador solo lo usa con -y.
+debian_step() {
+    local -a prefix=()
+    if [[ $1 == sudo ]]; then prefix=(sudo); shift; fi
+    if (( ${assume_yes:-0} )); then
+        prefix+=(env DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none
+            UCF_FORCE_CONFFOLD=1 NEEDRESTART_MODE=l)
+        if [[ $1 == dpkg ]]; then
+            set -- dpkg --force-confold "${@:2}"
+        else
+            set -- "$1" "$2" -y -o Dpkg::Options::=--force-confold "${@:3}"
+        fi
+    fi
+    update_step "${prefix[@]}" "$@"
+}
+
 recommend_restart() {
     if (( wsl )); then
         message warn 'Se recomienda guardar el trabajo y reiniciar la distribución WSL después de actualizar.'
@@ -83,15 +99,15 @@ recommend_restart() {
 
 # La instalación solo necesita actualizar. Reparación y limpieza son tareas independientes.
 before_install() {
-    local apply=$apply
+    local apply=$apply assume_yes=1
     if [[ -n ${DOTFILES_STAGE:-} ]]; then apply=0; fi
     message step 'Actualización previa del sistema'
     case $manager in
-        apt) update_step sudo apt update -o APT::Update::Error-Mode=any; update_step sudo apt full-upgrade ;;
-        apt-get) update_step sudo apt-get update -o APT::Update::Error-Mode=any; update_step sudo apt-get dist-upgrade ;;
-        dnf) update_step sudo dnf upgrade --refresh ;;
-        yum) update_step sudo yum update ;;
-        pacman) update_step sudo pacman -Syu ;;
+        apt) update_step sudo apt update -o APT::Update::Error-Mode=any; debian_step sudo apt full-upgrade ;;
+        apt-get) update_step sudo apt-get update -o APT::Update::Error-Mode=any; debian_step sudo apt-get dist-upgrade ;;
+        dnf) update_step sudo dnf upgrade --refresh -y ;;
+        yum) update_step sudo yum update -y ;;
+        pacman) update_step sudo pacman -Syu --noconfirm ;;
         brew|unknown)
             if [[ $manager == brew ]]; then
                 message warn 'Actualiza macOS desde Ajustes del Sistema > General > Actualización de software.'
@@ -108,28 +124,35 @@ before_install() {
 }
 
 update_plan() {
+    local -a yes_flags=()
+    if (( ${assume_yes:-0} )); then
+        case $manager in
+            dnf|yum) yes_flags=(-y) ;;
+            pacman) yes_flags=(--noconfirm) ;;
+        esac
+    fi
     case $manager in
         apt|apt-get)
             update_step "$manager" update
-            update_step dpkg --configure -a
-            update_step "$manager" --fix-broken install
+            debian_step dpkg --configure -a
+            debian_step "$manager" install --fix-broken
             if [[ $manager == apt ]]; then
-                update_step apt full-upgrade
+                debian_step apt full-upgrade
             else
-                update_step apt-get dist-upgrade
+                debian_step apt-get dist-upgrade
             fi
-            update_step "$manager" autoremove
+            debian_step "$manager" autoremove
             update_step "$manager" autoclean ;;
         dnf)
-            update_step dnf upgrade --refresh
-            update_step dnf autoremove
+            update_step dnf upgrade --refresh "${yes_flags[@]}"
+            update_step dnf autoremove "${yes_flags[@]}"
             update_step dnf clean packages ;;
         yum)
-            update_step yum update
+            update_step yum update "${yes_flags[@]}"
             update_step yum clean packages ;;
         pacman)
-            update_step pacman -Syu
-            update_step pacman -Sc ;;
+            update_step pacman -Syu "${yes_flags[@]}"
+            update_step pacman -Sc "${yes_flags[@]}" ;;
         brew)
             update_step brew update
             update_step brew upgrade
@@ -141,14 +164,20 @@ update_plan() {
 }
 
 update_main() {
-    local apply=0
-    if (( $# > 1 )); then message error 'Se admite una sola opción' >&2; return 2; fi
-    case ${1:---dry-run} in
-        --apply) apply=1 ;;
-        --dry-run) ;;
-        -h|--help) message info 'sys-update.sh [--dry-run | --apply]'; return 0 ;;
-        *) message error 'Opción inválida. Usa --help.' >&2; return 2 ;;
-    esac
+    local apply=0 dry=0 assume_yes=0 arg
+    for arg in "$@"; do
+        case $arg in
+            --apply) apply=1 ;;
+            --dry-run) dry=1 ;;
+            -y|--yes) assume_yes=1 ;;
+            -h|--help)
+                message info 'sys-update.sh [--dry-run | --apply] [-y | --yes]'
+                message info 'Solo --apply ejecuta el plan. -y acepta las confirmaciones del gestor.'
+                return 0 ;;
+            *) message error 'Opción inválida. Usa --help.' >&2; return 2 ;;
+        esac
+    done
+    if (( apply && dry )); then message error 'Elige --dry-run o --apply' >&2; return 2; fi
     if (( EUID == 0 )); then export PATH=/usr/sbin:/usr/bin:/sbin:/bin; fi
     detect_system
     choose_manager

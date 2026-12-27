@@ -22,6 +22,7 @@ bash install.sh [--profile standard|server|cyber] [--wsl]
   [--backup|--restore [ID]|--uninstall|--update|--status|--doctor]
 bash install.sh --restore-system ID [--dry-run|--apply]
 Sin --apply solo muestra el plan. --update usa la copia local del repositorio.
+Al instalar o actualizar, --apply acepta las confirmaciones del gestor de paquetes en Linux.
 --wsl omite las aplicaciones gráficas en Linux. En macOS usa --profile server.
 HELP
 }

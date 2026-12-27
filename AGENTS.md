@@ -29,6 +29,8 @@ Prioriza Kali y Debian. Mantén la actualización del sistema antes de instalar 
 
 [sys-update.sh](opt/bin/sys-update.sh) comparte la detección de sistema, la elección de gestor y la paleta ANSI con el instalador. Conserva su funcionamiento autónomo, sin efectos al importarlo. Respeta `NO_COLOR`, las redirecciones y la simulación por defecto. Distingue la actualización del sistema de la actualización de dotfiles.
 
+En Linux, el instalador acepta las confirmaciones de paquetes al aplicar. El actualizador independiente mantiene las preguntas del gestor salvo con `-y` o `--yes`. Estas opciones por sí solas nunca activan `--apply`. Revisa ambos modos en [las pruebas del actualizador](tests/update.bats).
+
 - Trabaja en la rama actual. El propietario crea las ramas nuevas. Revisa el estado de Git y conserva los cambios previos.
 - Identifica qué archivos cargan la configuración y cómo se instala. Si el README difiere del código, señala la discrepancia y evita cambiar el comportamiento por suposición.
 - Limita la edición al objetivo solicitado. Conserva el formato, los finales de línea de Linux y los permisos de ejecución existentes.

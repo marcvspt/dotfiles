@@ -11,7 +11,7 @@ setup() {
         choose_manager
         run before_install
         [ "$status" -eq 0 ]
-        [[ $output == *"sudo apt update"*"sudo apt full-upgrade"*"reiniciar"* ]]
+        [[ $output == *"sudo apt update"*"DEBIAN_FRONTEND=noninteractive"*"apt full-upgrade -y"*"reiniciar"* ]]
     done
 }
 @test "el plan no duplica la actualización de índices" {
@@ -34,10 +34,10 @@ setup() {
         run before_install
         [ "$status" -eq 0 ]
         case $manager in
-            apt-get) [[ $output == *'apt-get dist-upgrade'* ]] ;;
-            dnf) [[ $output == *'dnf upgrade --refresh'* ]] ;;
-            yum) [[ $output == *'yum update'* ]] ;;
-            pacman) [[ $output == *'pacman -Syu'* ]] ;;
+            apt-get) [[ $output == *'apt-get dist-upgrade -y'* ]] ;;
+            dnf) [[ $output == *'dnf upgrade --refresh -y'* ]] ;;
+            yum) [[ $output == *'yum update -y'* ]] ;;
+            pacman) [[ $output == *'pacman -Syu --noconfirm'* ]] ;;
         esac
     done
 }

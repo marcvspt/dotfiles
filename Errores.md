@@ -54,6 +54,8 @@ Si `create_cert` o `ps_credential` indican que falta un archivo, comprueba `ls -
 
 ## Actualización y paquetes
 
+**Aparece `¿Continuar? [S/n]`.** Comprueba qué comando ejecutaste. El [actualizador independiente](README.md#actualización-del-sistema) conserva esa pregunta con `--apply` y la omite con `--apply -y`. El instalador actualizado ya incluye la confirmación automática en Linux. Si una ejecución anterior está esperando, el cambio de código no afecta a ese proceso. Revisa su resumen antes de responder. La solicitud de contraseña de `sudo` es independiente.
+
 **La instalación se detiene antes de copiar archivos.** Revisa el primer error de la terminal. La actualización previa sucede antes de abrir el registro de dotfiles. En Kali o Debian comprueba conectividad, espacio y estado de los paquetes.
 
 ```bash

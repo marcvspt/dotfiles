@@ -92,25 +92,27 @@ available_rpm_packages() {
 }
 
 install_packages() {
+    local assume_yes=1
     local -a flags=()
     [[ $manager != unknown ]] || die 'Distribución sin catálogo de paquetes'
     if [[ $family == apt && ( $profile == server || $wsl == 1 ) ]]; then
         flags+=(--no-install-recommends)
         message info 'APT sin escritorio: --no-install-recommends'
     fi
-    message step "Paquetes ($manager): ${packages[*]}"
-    if (( !apply )); then return; fi
-    command -v "$manager" >/dev/null || die "Falta $manager"
+    message step "Paquetes ($manager)"
+    if (( apply )); then
+        command -v "$manager" >/dev/null || die "Falta $manager"
+    fi
     case $manager in
         apt|apt-get)
-            available_apt_packages
-            sudo "$manager" install "${flags[@]}" "${packages[@]}" ;;
-        pacman) sudo pacman -S --needed "${packages[@]}" ;;
+            if (( apply )); then available_apt_packages; fi
+            debian_step sudo "$manager" install "${flags[@]}" "${packages[@]}" ;;
+        pacman) update_step sudo pacman -S --needed --noconfirm "${packages[@]}" ;;
         dnf|yum)
-            available_rpm_packages
-            sudo "$manager" install "${packages[@]}" ;;
+            if (( apply )); then available_rpm_packages; fi
+            update_step sudo "$manager" install -y "${packages[@]}" ;;
         brew)
-            brew install --formula "${formulae[@]}"
-            if (( ${#casks[@]} )); then brew install --cask "${casks[@]}"; fi ;;
+            update_step brew install --formula "${formulae[@]}"
+            if (( ${#casks[@]} )); then update_step brew install --cask "${casks[@]}"; fi ;;
     esac
 }

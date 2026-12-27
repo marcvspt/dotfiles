@@ -37,7 +37,9 @@ Revisa la distribución detectada, las rutas de destino y los paquetes. La simul
 
 ### 2. Aplicar la selección
 
-> ⚠️ **La instalación y `--update --apply` actualizan primero el sistema**, incluso si omites `--packages`. En Kali y Debian se ejecutan `sudo apt update` y `sudo apt full-upgrade`. Revisa las posibles eliminaciones antes de aceptar. Un fallo detiene el proceso. El respaldo de dotfiles no revierte operaciones del gestor de paquetes.
+> ⚠️ **Al instalar o actualizar con `--apply`, el instalador acepta automáticamente las operaciones del gestor de paquetes en Linux.** Primero actualiza el sistema, incluso si omites `--packages`. En Kali y Debian ejecuta `apt update` y `apt full-upgrade -y` con privilegios. Esto puede instalar o retirar dependencias. El respaldo de dotfiles no revierte esos cambios.
+
+En Kali y Debian, el instalador usa las respuestas predeterminadas de debconf y conserva los archivos de configuración locales modificados que gestiona dpkg. Para consultar los cambios que APT prevé con sus índices actuales, usa `apt -s full-upgrade`. El plan puede cambiar al actualizar los índices. La autenticación de `sudo` sigue activa.
 
 En macOS sigue antes las [indicaciones para Homebrew](#distribuciones-y-gestores) y añade `--system-updated` al aplicar.
 
@@ -114,7 +116,7 @@ En macOS usa `server` para prescindir de las aplicaciones gráficas. Homebrew in
 - `--shell bash|zsh|both` elige los perfiles de inicio. Por defecto se incluyen ambos. Solo `--login-shell bash` o `--login-shell zsh` cambia la shell de inicio de tu cuenta con `chsh`. Este cambio queda fuera del respaldo.
 - `--mode copy` es el valor predeterminado. Con `--mode link` las entradas de inicio y las preferencias de aplicaciones apuntan al repositorio. Editarlas modifica los originales. Los módulos de `/opt` y los archivos de root se copian en ambos modos.
 - `--prompt classic|starship` funciona con ambas shells. También puedes elegir `arch` o `generic` para Bash y `p10k` para Zsh al seleccionar una sola shell.
-- `--packages` instala los paquetes del perfil después de la actualización general del sistema. El gestor conserva sus confirmaciones.
+- `--packages` instala los paquetes del perfil después de la actualización general del sistema. El instalador usa `-y` con APT, DNF y Yum, y `--noconfirm` con pacman. Homebrew conserva su comportamiento habitual.
 - `--bash-tools`, `--help-files` y `--root-config` permiten seleccionar [utilidades, ayudas y configuración de root](#utilidades-y-configuración-de-root) por separado.
 - `--extras` busca las versiones externas más recientes. Se activa con `cyber --packages` en cualquier familia y al actualizar una instalación con extras activos. Usa `--no-extras` para omitir la descarga.
 - `--pip2` incluye el último wheel de pip compatible con Python 2.7. Implica `--extras` y requiere un intérprete `python2.7` para funcionar.
@@ -269,7 +271,17 @@ En una terminal nueva también puedes usar `dotfiles doctor`, `dotfiles status` 
 bash opt/bin/sys-update.sh --dry-run
 ```
 
-Sin argumentos también muestra el plan. Tras revisarlo, usa `sudo bash opt/bin/sys-update.sh --apply` en Linux o `bash opt/bin/sys-update.sh --apply` en macOS. La copia instalada se encuentra en `/opt/dotfiles/$UID/bin/sys-update.sh`. El actualizador independiente incluye tareas de limpieza. `dotfiles update --apply` actualiza primero el sistema y luego vuelve a aplicar los archivos y extras seleccionados.
+**El actualizador independiente conserva las confirmaciones del gestor por defecto.** En Linux, elige una de estas opciones desde la raíz del repositorio.
+
+| Objetivo | Comando |
+| --- | --- |
+| Ejecutar con las preguntas habituales | `sudo bash opt/bin/sys-update.sh --apply` |
+| Aceptar automáticamente la actualización y la limpieza | `sudo bash opt/bin/sys-update.sh --apply -y` |
+| Revisar el plan automático sin modificar el sistema | `bash opt/bin/sys-update.sh -y` |
+
+`-y` y `--yes` son equivalentes. Solo `--apply` ejecuta las operaciones. En macOS usa `bash opt/bin/sys-update.sh --apply` sin `sudo`. La copia instalada se encuentra en `/opt/dotfiles/$UID/bin/sys-update.sh`.
+
+El actualizador independiente incluye tareas de limpieza. Por su parte, `dotfiles update --apply` invoca el instalador, acepta la actualización previa en Linux y vuelve a aplicar los archivos y extras seleccionados.
 
 | Gestor | Operaciones previstas |
 | --- | --- |

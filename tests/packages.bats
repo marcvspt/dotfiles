@@ -124,6 +124,33 @@ setup() {
         [ "${packages[*]}" = 'bash ImageMagick' ]
     done
 }
+@test "el instalador acepta las confirmaciones sin perder el filtro de servidor" {
+    apply=1
+    profile=server
+    packages=(bat lsd)
+    apt() { return 99; }
+    apt-get() { return 99; }
+    dnf() { return 99; }
+    yum() { return 99; }
+    pacman() { return 99; }
+    sudo() { echo "simulado $*"; }
+    available_apt_packages() { :; }
+    available_rpm_packages() { :; }
+    for manager in apt apt-get dnf yum pacman; do
+        case $manager in
+            apt|apt-get) family=apt ;;
+            dnf|yum) family=fedora ;;
+            pacman) family=arch ;;
+        esac
+        run install_packages
+        [ "$status" -eq 0 ]
+        case $family in
+            apt) [[ $output == *'simulado env DEBIAN_FRONTEND=noninteractive'*"$manager install -y"*'--force-confold --no-install-recommends bat lsd'* ]] ;;
+            fedora) [[ $output == *"simulado $manager install -y bat lsd"* ]] ;;
+            arch) [[ $output == *'simulado pacman -S --needed --noconfirm bat lsd'* ]] ;;
+        esac
+    done
+}
 @test "APT omite paquetes sin candidato y conserva los disponibles" {
     apt-cache() {
         case $2 in
