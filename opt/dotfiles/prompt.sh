@@ -46,7 +46,9 @@ case "$_df_shell:$_df_choice" in
         else PS1='\[\033[1;33m\]'; fi
         PS1+='\u@\h:\[\033[1;34m\]\w\[\033[1;37m\]\$ \[\033[0m\]' ;;
     zsh:p10k)
-        if [ -r "$_df_theme" ]; then
+        if [ -r "$_df_theme" ] && ! zmodload zsh/mathfunc 2>/dev/null; then
+            printf '%s\n' 'Dotfiles: no se pudo cargar zsh/mathfunc. Se usará el prompt clásico en esta sesión.' >&2
+        elif [ -r "$_df_theme" ]; then
             if [ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh" ]; then
                 . "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh"
             fi

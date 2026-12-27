@@ -8,6 +8,7 @@ Configuración de terminal para **Kali Linux y Debian**, con soporte experimenta
 | Elegir qué instalar en WSL | [Perfiles sin escritorio](#wsl-y-wslg) · [Fuente y paneles en Windows](windows-terminal.md#dotfiles-y-tipografía) |
 | 🎨 Personalizar la terminal | [Archivos y preferencias](#archivos-y-preferencias) · [Cambiar prompt](#cambiar-prompt) · [Fuentes](#fuentes) |
 | Dividir la pantalla y consultar atajos | [Kitty en Linux](kitty.md) · [Windows Terminal con WSL](windows-terminal.md) |
+| Editar archivos y practicar atajos | [VS Code](vscode.md) · [Nano](nano.md) · [Vim y Neovim](vim-neovim.md) |
 | ⚙️ Elegir navegador, editor, grupos o shell | [Preferencias del sistema](#preferencias-del-sistema) |
 | 📦 Instalar herramientas adicionales | [Node.js y pnpm](#nodejs-y-pnpm-con-fnm) · [Extras](#herramientas-externas-y-versiones) · [Aplicaciones manuales](#aplicaciones-de-instalación-manual) |
 | Configurar las ayudas compartidas o root | [bash-tools, ayudas y root](#utilidades-y-configuración-de-root) · [Recuperación del sistema](#restaurar-archivos-del-sistema) |
@@ -220,7 +221,7 @@ Esta operación se ejecuta por separado. Para recuperar tu cuenta y las utilidad
 
 ### Cambiar prompt
 
-Bash intenta iniciar Starship y conserva el prompt clásico de Debian/Ubuntu como alternativa. Zsh busca Powerlevel10k primero en los extras y después en `~/powerlevel10k/`. Carga [home/p10k.zsh](home/p10k.zsh) cuando existe el tema. Si falta, conserva el prompt básico.
+Bash intenta iniciar Starship y conserva el prompt clásico de Debian/Ubuntu como alternativa. Zsh busca Powerlevel10k primero en los extras y después en `~/powerlevel10k/`. Antes de cargar el tema y [home/p10k.zsh](home/p10k.zsh), comprueba el módulo `zsh/mathfunc`. Si falta el tema o [falla el módulo](Errores.md#prompt-y-fuentes), Zsh conserva el prompt clásico y vuelve a intentarlo en la próxima sesión sin cambiar tu preferencia.
 
 | Comando | Efecto |
 | --- | --- |

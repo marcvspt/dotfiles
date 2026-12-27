@@ -147,6 +147,8 @@ Si el instalador indica que falta npm en la LTS, verifica la descarga de Node y 
 3. Si no se respeta tu elección, revisa `bash.prompt` o `zsh.prompt` en `~/.config/dotfiles/`. Una preferencia guardada con `--save` tiene prioridad sobre `settings.conf`.
 4. Si ves cuadros en lugar de iconos en Linux, ejecuta `fc-match "FiraCode Nerd Font Mono"` y verifica el nombre devuelto. Si la fuente ya está instalada, actualiza la caché con `fc-cache -f ~/.local/share/fonts` y vuelve a abrir la terminal.
 
+**Zsh avisa que no se pudo cargar `zsh/mathfunc`.** Ejecuta `zsh -f -c 'zmodload zsh/mathfunc && echo OK'` para ver el error sin cargar Powerlevel10k. Si aparece `GLIBC_2.44 not found` como en Kali, la biblioteca cargada no ofrece la versión que necesita el módulo. En Kali o Debian revisa `apt policy libc6 zsh zsh-common` y `dpkg --audit`. Si hay actualizaciones pendientes, ejecuta `sudo apt update` y después `sudo apt full-upgrade`. Revisa los cambios antes de confirmar. Repite la comprobación en una sesión nueva. Cuando devuelva `OK`, abre otra terminal para recuperar el tema.
+
 **Kitty se cierra al abrirlo.** La [configuración personal](kitty.md#comprobar-la-configuración) pide Zsh. Comprueba `command -v zsh` desde otra terminal. Si elegiste solo Bash, revisa la selección de shell y el archivo `~/.config/kitty/kitty.conf`. Conserva `color.ini` en el mismo directorio.
 
 **Faltan iconos.** En `standard` la [fuente de Kitty](README.md#fuentes) requiere extras completos. En WSL y WSLg se omite el escritorio. Sigue la [guía de Windows Terminal](windows-terminal.md#dotfiles-y-tipografía) para seleccionar la fuente en Windows.

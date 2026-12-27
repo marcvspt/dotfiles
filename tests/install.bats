@@ -129,6 +129,31 @@ setup() {
         [ "$manager" = yum ]
     )
 }
+@test "Powerlevel10k vuelve al prompt clásico si falla zsh/mathfunc y recupera el tema al siguiente inicio" {
+    export XDG_CACHE_HOME="$HOME/.cache" USER=fixture
+    mkdir -p "$HOME/powerlevel10k" "$XDG_CACHE_HOME"
+    echo p10k > "$HOME/zsh.prompt"
+    echo 'loaded+=cache' > "$XDG_CACHE_HOME/p10k-instant-prompt-fixture.zsh"
+    echo 'loaded+=theme' > "$HOME/powerlevel10k/powerlevel10k.zsh-theme"
+    echo 'loaded+=config' > "$HOME/.p10k.zsh"
+    for result in 1 0; do
+        run zsh -fc '
+            _df_shell=zsh _df_dir=$HOME _df_code_dir=$HOME _df_zsh=classic
+            unset DOTFILES_ONCE
+            loaded=""
+            zmodload() { [[ $1 == zsh/mathfunc ]] && return "$result"; return 2; }
+            result=$1
+            . opt/dotfiles/prompt.sh
+            if [[ $result == 1 ]]; then
+                [[ -z $loaded && $PS1 == "%n@%m:%~%# " ]]
+            else
+                [[ $loaded == cachethemeconfig ]]
+            fi
+        ' zsh "$result"
+        [ "$status" -eq 0 ]
+        grep -qx p10k "$HOME/zsh.prompt"
+    done
+}
 @test "preferencias independientes de Bash y Zsh" {
     bash install.sh --apply
     bash -ic 'dotprompt arch --save'
