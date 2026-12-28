@@ -129,7 +129,7 @@ setup() {
         [ "$manager" = yum ]
     )
 }
-@test "Powerlevel10k vuelve al prompt clásico si falla zsh/mathfunc y recupera el tema al siguiente inicio" {
+@test "Powerlevel10k omite solo el inicio instantáneo si falla zsh/mathfunc" {
     export XDG_CACHE_HOME="$HOME/.cache" USER=fixture
     mkdir -p "$HOME/powerlevel10k" "$XDG_CACHE_HOME"
     echo p10k > "$HOME/zsh.prompt"
@@ -145,7 +145,7 @@ setup() {
             result=$1
             . opt/dotfiles/prompt.sh
             if [[ $result == 1 ]]; then
-                [[ -z $loaded && $PS1 == "%n@%m:%~%# " ]]
+                [[ $loaded == themeconfig ]]
             else
                 [[ $loaded == cachethemeconfig ]]
             fi

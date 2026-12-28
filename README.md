@@ -221,7 +221,7 @@ Esta operación se ejecuta por separado. Para recuperar tu cuenta y las utilidad
 
 ### Cambiar prompt
 
-Bash intenta iniciar Starship y conserva el prompt clásico de Debian/Ubuntu como alternativa. Zsh busca Powerlevel10k primero en los extras y después en `~/powerlevel10k/`. Antes de cargar el tema y [home/p10k.zsh](home/p10k.zsh), comprueba el módulo `zsh/mathfunc`. Si falta el tema o [falla el módulo](Errores.md#prompt-y-fuentes), Zsh conserva el prompt clásico y vuelve a intentarlo en la próxima sesión sin cambiar tu preferencia.
+Bash intenta iniciar Starship y conserva el prompt clásico de Debian/Ubuntu como alternativa. Zsh busca Powerlevel10k primero en los extras y después en `~/powerlevel10k/`. Si falta el tema, conserva el prompt clásico. Si [falla el módulo `zsh/mathfunc`](Errores.md#prompt-y-fuentes), Zsh omite el inicio instantáneo e intenta cargar el tema y [home/p10k.zsh](home/p10k.zsh) sin cambiar tu preferencia.
 
 | Comando | Efecto |
 | --- | --- |
