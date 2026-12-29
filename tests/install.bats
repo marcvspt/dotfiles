@@ -129,6 +129,26 @@ setup() {
         [ "$manager" = yum ]
     )
 }
+@test "mathfunc solo consulta APT y dpkg si falla el módulo en la familia apt" {
+    source scripts/files.sh
+    message() { echo "$2"; }
+    zsh() { [[ $* == '-f -c zmodload zsh/mathfunc' ]] && return "$result"; return 2; }
+    apt() { echo "apt $*"; }
+    dpkg() { echo "dpkg simulado $*"; }
+    family=apt
+    result=1
+    run check_zsh_mathfunc
+    [ "$status" -eq 0 ]
+    [[ $output == *'apt policy libc6 zsh zsh-common'*'dpkg simulado --audit'* ]]
+    family=arch
+    run check_zsh_mathfunc
+    [[ $output == *'Falla zsh/mathfunc'* && $output != *'apt policy'* && $output != *dpkg* ]]
+    family=apt
+    result=0
+    run check_zsh_mathfunc
+    [[ $output == *'zsh/mathfunc disponible'* && $output != *'apt policy'* && $output != *dpkg* ]]
+}
+
 @test "Powerlevel10k omite solo el inicio instantáneo si falla zsh/mathfunc" {
     export XDG_CACHE_HOME="$HOME/.cache" USER=fixture
     mkdir -p "$HOME/powerlevel10k" "$XDG_CACHE_HOME"

@@ -50,6 +50,8 @@ bash install.sh --profile standard --shell both --packages --apply
 
 Se recomienda reiniciar la máquina después de la actualización. En WSL reinicia la distribución. El instalador muestra el aviso y continúa sin reiniciar automáticamente.
 
+Si seleccionaste Zsh, al instalar o actualizar con `--apply` se prueba `zsh/mathfunc` después de la fase de paquetes. Si falla en Kali o Debian, se muestran las versiones de libc6 y Zsh y se ejecuta `dpkg --audit`. La comprobación también está disponible con `--doctor`. Cada nueva sesión con Powerlevel10k intenta cargar el módulo automáticamente, incluso sin caché de inicio instantáneo.
+
 ### 3. Comprobar el resultado
 
 Abre otra terminal y conserva la anterior hasta confirmar que todo funciona. Desde la raíz del repositorio ejecuta lo siguiente.
@@ -115,7 +117,7 @@ En macOS usa `server` para prescindir de las aplicaciones gráficas. Homebrew in
 ### Opciones del instalador
 
 - `--shell bash|zsh|both` elige los perfiles de inicio. Por defecto se incluyen ambos. Solo `--login-shell bash` o `--login-shell zsh` cambia la shell de inicio de tu cuenta con `chsh`. Este cambio queda fuera del respaldo.
-- `--mode copy` es el valor predeterminado. Con `--mode link` las entradas de inicio y las preferencias de aplicaciones apuntan al repositorio. Editarlas modifica los originales. Los módulos de `/opt` y los archivos de root se copian en ambos modos.
+- `--mode copy` es el valor predeterminado. Con `--mode link` las entradas de inicio y las preferencias personales apuntan al repositorio. Editarlas modifica los originales. En ambos modos se copian los módulos de `/opt` y root enlaza sus propias copias privadas.
 - `--prompt classic|starship` funciona con ambas shells. También puedes elegir `arch` o `generic` para Bash y `p10k` para Zsh al seleccionar una sola shell.
 - `--packages` instala los paquetes del perfil después de la actualización general del sistema. El instalador usa `-y` con APT, DNF y Yum, y `--noconfirm` con pacman. Homebrew conserva su comportamiento habitual.
 - `--bash-tools`, `--help-files` y `--root-config` permiten seleccionar [utilidades, ayudas y configuración de root](#utilidades-y-configuración-de-root) por separado.
@@ -202,11 +204,24 @@ bash install.sh --update --bash-tools --help-files --root-config --apply
 | --- | --- |
 | `--bash-tools` | Descarga `colors.sh`, `docker-purge.sh` y `proc-mon.sh` en una versión privada y añade `/opt/dotfiles/$UID/tools/bin` al PATH. No ejecuta las herramientas ni modifica Docker. |
 | `--help-files` | Copia `createcert` y `pscredential` en `/opt/help/` como texto de lectura compartida, sin permiso de ejecución. Las funciones `create_cert` y `ps_credential` leen esos archivos. |
-| `--root-config` | Instala un [perfil independiente](opt/dotfiles/root.sh) y alias en `/opt/dotfiles/0/`. Reemplaza los archivos de inicio de Bash o Zsh seleccionados para root y copia las preferencias de Nano, Vim, htop y Starship. Con escritorio incluye Kitty y, en Linux, XTerm. |
+| `--root-config` | Instala un [perfil independiente](opt/dotfiles/root.sh) y alias en `/opt/dotfiles/0/`. Enlaza las entradas de Bash o Zsh seleccionadas y las preferencias de Nano, Vim, htop y Starship a copias privadas en `/opt/dotfiles/0/home/`. Con Zsh incluye `.p10k.zsh`. Con escritorio incluye Kitty y, en Linux, XTerm. |
 
 Las utilidades se actualizan junto con los dotfiles. Para omitir su descarga en una actualización, quita `--bash-tools` y añade `--no-extras`. Puedes consultar la revisión en `/opt/dotfiles/$UID/tools/versions.json`. Los escáneres y la ayuda de persistencia quedan fuera de esta instalación.
 
-**Antes de aplicar cambios a root**, revisa los archivos del repositorio y mantén abierta otra sesión de administración. Las dos opciones de sistema requieren `sudo` y `/usr/bin/python3` 3.8 o superior. Debes indicarlas cada vez que desees actualizar esas copias. Root usa un prompt clásico, conserva su shell de inicio y no comparte enlaces, complementos, historiales ni datos de Neovim con tu usuario.
+**Antes de aplicar cambios a root**, revisa los archivos del repositorio y mantén abierta otra sesión de administración. Las dos opciones de sistema requieren `sudo` y `/usr/bin/python3` 3.8 o superior. Debes indicarlas cada vez que desees actualizar esas copias.
+
+Primero se actualiza el sistema, se instalan los paquetes solicitados y se preparan las descargas, incluido NvChad Starter con extras completos. Después de instalar Node.js y pnpm cuando correspondan, el instalador respalda, copia y enlaza los archivos personales. Al final prepara las copias de root y sustituye sus enlaces de forma atómica.
+
+Con extras completos, root enlaza `~/.config/nvim` y, con escritorio en Linux, `~/.local/share/fonts/DotfilesFiraCode` a versiones propias en `/opt/dotfiles/0/releases/`. En macOS las fuentes van en `~/Library/Fonts/DotfilesFiraCode`. Con Zsh se incluye Powerlevel10k y se conserva el prompt clásico si falla `zsh/mathfunc`. Cada cuenta mantiene sus datos y descarga los complementos de Neovim al primer inicio. Se conservan los directorios existentes de NvChad y fuentes. Los enlaces antiguos a cuentas personales requieren [revisión manual](Errores.md#ayudas-compartidas-y-perfil-de-root).
+
+Para comprobar ambas cuentas con la selección personal guardada, ejecuta desde la cuenta normal
+
+```bash
+bash install.sh --status --root
+bash install.sh --doctor --root --help-files
+```
+
+`--root` también admite la forma `--root-config` en estos diagnósticos. `--help-files` añade las ayudas. La revisión usa `sudo` en modo de lectura, comprueba destinos, propietarios, permisos y contenido y devuelve 1 si hay diferencias. Con `--dry-run` se omite la revisión privilegiada. Conserva las versiones de root para restaurar los enlaces.
 
 #### Restaurar archivos del sistema
 

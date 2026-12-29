@@ -91,9 +91,31 @@ replace_file() {
 release_lock() {
     rmdir "$state/lock"
 }
+check_zsh_mathfunc() {
+    if ! command -v zsh >/dev/null; then
+        message warn 'Falta Zsh. No se pudo comprobar zsh/mathfunc.'
+        return 0
+    fi
+    if zsh -f -c 'zmodload zsh/mathfunc'; then
+        message ok 'zsh/mathfunc disponible para nuevas sesiones de Zsh'
+        return 0
+    fi
+    message warn 'Falla zsh/mathfunc sin Powerlevel10k. Consulta Errores.md (Prompt y fuentes).'
+    [[ $family == apt ]] || return 0
+    if command -v apt >/dev/null; then
+        apt policy libc6 zsh zsh-common || message warn 'No se pudieron consultar las versiones de APT'
+    elif command -v apt-cache >/dev/null; then
+        apt-cache policy libc6 zsh zsh-common || message warn 'No se pudieron consultar las versiones de APT'
+    fi
+    if command -v dpkg >/dev/null; then
+        message step 'dpkg --audit'
+        dpkg --audit || message warn 'No se pudo completar la auditoría de dpkg'
+    fi
+    return 0
+}
 manage_files() {
     local rel dest src kind prefix previous='' backup selection warnings=0 tool method
-    local -a changes
+    local -a changes links=()
     local release='' tools_release='' z=0 desktop=0 developer=0 refresh_fonts=0
     if [[ $shells != bash ]]; then z=1; fi
     if [[ " $groups " == *' desktop '* ]]; then desktop=1; fi
@@ -147,6 +169,7 @@ manage_files() {
             done
         fi
         if (( z )); then
+            check_zsh_mathfunc
             [[ -r $opt_dir/current/powerlevel10k/powerlevel10k.zsh-theme || -r $HOME/powerlevel10k/powerlevel10k.zsh-theme ]] || message warn 'Powerlevel10k ausente'
             for tool in sudo.plugin.zsh git.plugin.zsh; do
                 [[ -r $opt_dir/current/plugins/$tool ]] || message warn "Falta $tool"
@@ -179,7 +202,11 @@ manage_files() {
                 opt/bin/fnm)
                     kind=change
                     if [[ -x $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
-                opt/dotfiles/current|opt/dotfiles/tools|.config/nvim|*/DotfilesFiraCode)
+                .config/nvim)
+                    kind=change
+                    if [[ ( $action == doctor || $action == status ) && -L $dest && -s $dest/init.lua &&
+                        -L $opt_dir/current && $(readlink "$dest") == "$(readlink "$opt_dir/current")/nvim" ]]; then kind=ok; fi ;;
+                opt/dotfiles/current|opt/dotfiles/tools|*/DotfilesFiraCode)
                     kind=change
                     if [[ -d $dest && ( $action == doctor || $action == status ) ]]; then kind=ok; fi ;;
                 .config/dotfiles/*.sh) kind=retire ;;
@@ -204,8 +231,20 @@ manage_files() {
             fi
             if [[ $kind == ok && $action != backup ]]; then continue; fi
         fi
+        if [[ $action == install || $action == update ]]; then
+            case $rel in
+                opt/bin/fnm|opt/dotfiles/current|opt/dotfiles/tools|.config/nvim|*/DotfilesFiraCode)
+                    links+=("$rel")
+                    continue ;;
+                opt/*|*.prompt|.config/dotfiles/*.sh) ;;
+                *)
+                    if [[ $mode == link ]]; then
+                        links+=("$rel")
+                        continue
+                    fi ;;
+            esac
+        fi
         changes+=("$rel")
-        message step "$action $dest"
     done
     if [[ $action == doctor || $action == status ]]; then return "$warnings"; fi
     if (( apply )); then
@@ -216,6 +255,10 @@ manage_files() {
         exec 2> >(tee -a "$state/errors.log" >&2)
     fi
     if (( packages_requested )); then install_packages; fi
+    if (( z )) && [[ $action == install || $action == update ]]; then
+        message step 'Comprobar zsh/mathfunc y diagnosticar posibles errores de carga'
+        if (( apply )); then check_zsh_mathfunc; fi
+    fi
     if (( tools )) && [[ $action == install || $action == update ]]; then
         message step 'bash-tools: colors.sh, docker-purge.sh y proc-mon.sh'
         if (( apply )); then
@@ -244,12 +287,22 @@ manage_files() {
             fi
             release=$(python3 -I -B "$repo/scripts/extras.py" "$opt_dir/releases" "$z" "$desktop" "$developer" "$legacy")
             [[ $release == "$opt_dir/releases/"* && -f $release/versions.json ]] || die 'Versión incompleta'
+            if (( developer )); then
+                [[ -s $release/nvim/init.lua && ! -L $release/nvim && ! -L $release/nvim/init.lua ]] || die "NvChad incompleto en $release"
+                [[ -s $release/starter.json && ! -L $release/starter.json ]] || die "Falta starter.json en $release"
+                system_release=$release
+            fi
         fi
     fi
     if [[ $family != unknown && ( $action == install || $action == update ) && ( $fnm_only == 1 || $extras == 1 ) ]]; then
         message step 'fnm → Node.js LTS con npm → pnpm global para esa versión'
         if (( apply )) && [[ -z ${DOTFILES_STAGE:-} ]]; then install_node_tools "$release/bin/fnm"; fi
     fi
+    changes+=("${links[@]}")
+    for rel in "${changes[@]}"; do
+        destination "$rel"
+        message step "$action $dest"
+    done
     if [[ ${#changes[@]} == 0 && $action != backup && $action != uninstall && $action != restore && -f $state/selection && $(<"$state/selection") == "$selection" ]]; then
         message ok 'Sin cambios'
         return 0

@@ -12,12 +12,14 @@ Este repositorio prioriza Kali Linux y Debian. Arch Linux, Fedora y macOS con Ho
 | `config/` | `~/.config/` | Conserva las subcarpetas. [kitty.conf](config/kitty/kitty.conf) incluye [color.ini](config/kitty/color.ini). |
 | `opt/bin/` | `/opt/dotfiles/$UID/bin/` | Actualizador privado en el PATH de ambas shells. |
 | [Módulos de terminal](opt/dotfiles) | `/opt/dotfiles/$UID/` | Las entradas personales cargan `profile.bash` o `profile.zsh`. Ambas usan `init.sh`. |
-| [Perfil de root](opt/dotfiles/root.sh) | `/opt/dotfiles/0/` | Solo con `--root-config`. Las entradas de root cargan su propio perfil y su copia de los alias. |
+| [Perfil de root](opt/dotfiles/root.sh) | `/opt/dotfiles/0/` | `--root-config` enlaza copias privadas en `home/` y versiones en `releases/`. Usa `--status --root` o `--doctor --root` para comprobarlas sin escribir. |
 | `opt/help/` | `/opt/help/` | `--help-files` copia las ayudas seleccionadas como texto. Revisa el inventario de [system.py](scripts/system.py). |
 
 El instalador [install.sh](install.sh) gestiona archivos personales con [scripts/files.sh](scripts/files.sh). Revisa el inventario, la selección de perfil y la recuperación al modificar rutas. Conserva la simulación por defecto, la confirmación explícita y los respaldos antes de sustituir archivos. El código personalizado se instala en `/opt/dotfiles/$UID/` con permisos privados. En el directorio personal solo deben quedar entradas de inicio, preferencias, archivos de aplicación y datos de usuario.
 
 Las utilidades de bash-tools tienen su propio enlace privado `tools`. Conserva la lista explícita de archivos en [extras.py](scripts/extras.py). Las opciones `--root-config` y `--help-files` se solicitan por separado al instalar o actualizar. Mantén la [restauración del sistema](README.md#restaurar-archivos-del-sistema) separada de la [recuperación personal](README.md#respaldos-y-mantenimiento). Revisa [system.sh](scripts/system.sh) y sus [pruebas sin privilegios](tests/system.bats). Root solo carga copias propias, nunca módulos ni enlaces de un usuario normal.
+
+Completa las descargas y la preparación de Node antes de sustituir configuraciones. Conserva en `starter.json` la selección original de NvChad, Powerlevel10k y fuentes antes de activar los enlaces personales. Root recibe copias independientes al final. Mantén el diagnóstico sin creación de directorios ni respaldos.
 
 Los catálogos viven en [packages](packages) y se seleccionan en [scripts/packages.sh](scripts/packages.sh). Prioriza siempre `apt` sobre `apt-get` y `dnf` sobre `yum` en Fedora. Usa la segunda opción solo si falta la primera. No agregues operaciones de paquetes a la inicialización de una shell.
 

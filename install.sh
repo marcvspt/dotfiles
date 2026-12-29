@@ -20,6 +20,7 @@ bash install.sh [--profile standard|server|cyber] [--wsl]
   [--default-browser librewolf] [--default-vi nvim] [--groups docker,tcpdump,wireshark,www-data]
   [--system-updated (solo macOS y gestores desconocidos)]
   [--backup|--restore [ID]|--uninstall|--update|--status|--doctor]
+bash install.sh --status|--doctor [--root] [--help-files]
 bash install.sh --restore-system ID [--dry-run|--apply]
 Sin --apply solo muestra el plan. --update usa la copia local del repositorio.
 Al instalar o actualizar, --apply acepta las confirmaciones del gestor de paquetes en Linux.
@@ -42,6 +43,8 @@ extras=auto
 tools=0
 help_files=0
 root_config=0
+system_release=''
+check_root=0
 legacy=0
 system_updated=0
 login_shell=''
@@ -65,6 +68,7 @@ while (( $# )); do
         --bash-tools) tools=1 ;;
         --help-files) help_files=1 ;;
         --root-config) root_config=1 ;;
+        --root) check_root=1 ;;
         --restore-system)
             [[ $action == install && ${2:-} =~ ^[0-9a-f]{16}$ ]] || die 'Usa --restore-system ID'
             action=restore-system
@@ -103,6 +107,10 @@ while (( $# )); do
     shift
 done
 if (( dry && apply )); then die 'Elige --dry-run o --apply'; fi
+if (( check_root )); then
+    [[ $action == status || $action == doctor ]] || die '--root requiere --status o --doctor'
+    root_config=1
+fi
 [[ $HOME == /* && $HOME != / && -d $HOME ]] || die 'HOME inválido'
 state=$HOME/.local/state/dotfiles
 if (( interactive )); then
@@ -142,7 +150,9 @@ if [[ $action == restore-system ]]; then
     manage_system
     exit
 fi
-if (( tools || root_config || help_files )); then
+if [[ $action == status || $action == doctor ]]; then
+    (( !tools )) || die '--bash-tools requiere instalar o actualizar'
+elif (( tools || root_config || help_files )); then
     [[ $action == install || $action == update ]] || die 'Estas opciones requieren instalar o actualizar'
 fi
 if (( tools )) && [[ $extras == 0 ]]; then die 'No combines --bash-tools con --no-extras'; fi
@@ -187,10 +197,12 @@ if (( force_wsl )); then
 fi
 source "$repo/scripts/opt.sh"
 validate_opt
+source "$repo/scripts/files.sh"
 if [[ $extras != 0 && -L $opt_dir/tools && -d $state/base ]]; then tools=1; fi
 fnm_only=0
 if [[ $extras == auto ]]; then
     extras=0
+    if [[ $action == status || $action == doctor ]] && recorded "$state/base/opt/dotfiles/current"; then extras=1; fi
     if [[ $profile == cyber && $packages_requested == 1 ]] || [[ -L $opt_dir/current ]] || (( legacy )); then extras=1; fi
     if [[ $family != unknown && $extras == 0 && ( $packages_requested == 1 || -L $opt_dir/bin/fnm ) ]]; then fnm_only=1; fi
 fi
@@ -203,7 +215,6 @@ fi
 message info "$distro | $profile | $shells | $mode"
 source "$repo/scripts/packages.sh"
 source "$repo/scripts/node.sh"
-source "$repo/scripts/files.sh"
 source "$repo/scripts/preferences.sh"
 select_packages
 validate_preferences
@@ -213,6 +224,12 @@ if (( apply )) && [[ -n ${DOTFILES_STAGE:-} && ( $action == install || $action =
 fi
 if [[ $action == install || $action == update ]]; then
     before_install
+fi
+if [[ $action == status || $action == doctor ]]; then
+    result=0
+    if (( root_config || help_files )); then manage_system || result=1; fi
+    manage_files || result=1
+    exit "$result"
 fi
 manage_files
 if (( root_config || help_files )); then manage_system; fi

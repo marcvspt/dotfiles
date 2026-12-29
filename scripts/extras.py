@@ -1,4 +1,5 @@
 """Resolve upstream versions and stage immutable releases. Never run downloaded code."""
+import base64
 import hashlib
 import io
 import json
@@ -143,7 +144,9 @@ def unpack(root, name, data):
 
 def stage(directory, specs):
     manifest = json.dumps(specs, sort_keys=True, indent=2).encode()
-    release = directory / hashlib.sha256(manifest).hexdigest()[:24]
+    # Distinguir las versiones anteriores que carecen de la copia limpia.
+    key = b"starter-v1\n" + manifest if "nvim" in specs else manifest
+    release = directory / hashlib.sha256(key).hexdigest()[:24]
     if release.is_symlink() or directory.is_symlink():
         raise ValueError("No se permiten enlaces en la caché")
     if release.exists():
@@ -167,6 +170,17 @@ def stage(directory, specs):
                     raise ValueError("Falta " + item)
         if "fonts" in specs and not list((root / "fonts").rglob("*NerdFontMono*.ttf")):
             raise ValueError("Falta FiraCode Nerd Font Mono")
+        if "nvim" in specs:
+            # Capturar solo los archivos descargados antes de exponer nvim al usuario.
+            bundle = {}
+            for name in ("nvim", "fonts", "powerlevel10k"):
+                if name in specs:
+                    folder = root / name
+                    bundle[name] = {
+                        str(p.relative_to(folder)): base64.b64encode(p.read_bytes()).decode("ascii")
+                        for p in sorted(folder.rglob("*")) if p.is_file()
+                    }
+            put(root / "starter.json", json.dumps(bundle).encode())
         put(root / "versions.json", manifest)
         root.rename(release)
     return release

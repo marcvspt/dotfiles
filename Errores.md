@@ -44,6 +44,8 @@ No uses opciones recursivas. Si el instalador indica un enlace inesperado, exami
 
 ### Ayudas compartidas y perfil de root
 
+Ejecuta `bash install.sh --status --root --help-files` desde la cuenta normal. Si falta `starter.json` en una versión antigua, revisa `bash install.sh --update --extras --root-config --dry-run`. Al aplicar se actualiza también el sistema. Si se conserva un directorio propio de Neovim, el diagnóstico indicará que falta el enlace administrado. Respalda esa configuración y apártala solo si deseas sustituirla por Starter.
+
 Si el instalador indica que conserva una ruta enlazada o ajena, revisa el propietario y el destino que muestra el error. Una instalación antigua puede tener enlaces desde root hacia una cuenta personal. No edites esos destinos como root. Conserva una copia antes de retirar cualquier enlace y comprueba que los directorios pertenezcan a la cuenta adecuada.
 
 Si necesitas deshacer cambios, conserva abierta la sesión administrativa y consulta los identificadores con `sudo ls -lt /opt/dotfiles/0/backups/`. Usa el ID de la operación que quieres deshacer en [la restauración del sistema](README.md#restaurar-archivos-del-sistema). El respaldo contiene solo los archivos modificados en esa operación. La restauración crea otro respaldo si hay cambios.
@@ -147,7 +149,7 @@ Si el instalador indica que falta npm en la LTS, verifica la descarga de Node y 
 3. Si no se respeta tu elección, revisa `bash.prompt` o `zsh.prompt` en `~/.config/dotfiles/`. Una preferencia guardada con `--save` tiene prioridad sobre `settings.conf`.
 4. Si ves cuadros en lugar de iconos en Linux, ejecuta `fc-match "FiraCode Nerd Font Mono"` y verifica el nombre devuelto. Si la fuente ya está instalada, actualiza la caché con `fc-cache -f ~/.local/share/fonts` y vuelve a abrir la terminal.
 
-**Zsh avisa que no se pudo cargar `zsh/mathfunc`.** Si el aviso dice «Se usará el prompt clásico en esta sesión», todavía tienes la versión que bloqueaba Powerlevel10k. [Actualiza los módulos instalados](README.md#respaldos-y-mantenimiento) y abre otra terminal. La nueva versión omite solo el inicio instantáneo. El propio tema puede mostrar el error del módulo.
+**Zsh avisa que no se pudo cargar `zsh/mathfunc`.** Con Zsh seleccionado, tanto la instalación y actualización con `--apply` como `bash install.sh --doctor` prueban el módulo sin cargar el tema. Si falla en Kali o Debian, el diagnóstico consulta automáticamente las versiones de los paquetes y audita dpkg. En tu cuenta se omite solo el inicio instantáneo y Powerlevel10k puede volver a mostrar el error. Root conserva el prompt clásico si falla el módulo. Cada nueva sesión con Powerlevel10k vuelve a intentar cargarlo.
 
 Ejecuta `zsh -f -c 'zmodload zsh/mathfunc && echo OK'` para ver el error sin cargar Powerlevel10k. Si aparece `GLIBC_2.44 not found` como en Kali, la biblioteca cargada no ofrece la versión que necesita el módulo. En Kali o Debian revisa `apt policy libc6 zsh zsh-common` y `dpkg --audit`. Si hay actualizaciones pendientes, ejecuta `sudo apt update` y después `sudo apt full-upgrade`. Revisa los cambios antes de confirmar. Repite la comprobación en una sesión nueva. Cuando devuelva `OK`, abre otra terminal para volver a usar el inicio instantáneo si existe la caché.
 

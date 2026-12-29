@@ -48,8 +48,8 @@ case "$_df_shell:$_df_choice" in
     zsh:p10k)
         if [ -r "$_df_theme" ]; then
             # Sin mathfunc, deja visible el diagnóstico del tema durante el inicio.
-            if [ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh" ] &&
-                zmodload zsh/mathfunc 2>/dev/null; then
+            if zmodload zsh/mathfunc 2>/dev/null &&
+                [ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh" ]; then
                 . "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh"
             fi
             . "$_df_theme"
